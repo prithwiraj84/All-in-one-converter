@@ -99,7 +99,7 @@ frontend goes on **Vercel**. Your single GitHub repo stays the source of truth.
 - **CORS:** the backend already allows every `*.vercel.app` origin (production + previews) — no action needed. Add a custom domain to the backend's `CORS_ORIGINS` if you have one.
 - **Supabase:** add your Vercel URL to **Authentication → URL Configuration → Redirect URLs** (`https://your-app.vercel.app/**`).
 
-> **HF free tier notes:** 16 GB RAM (handles LibreOffice/video), **sleeps after ~48 h idle** (cold start on next request), and storage is **ephemeral** (fine — files auto-delete after 60 min). Keep secrets in HF **Secrets**; never commit `.env`.
+> **HF free tier notes:** 16 GB RAM (handles LibreOffice/video), **sleeps after ~48 h idle** (kept awake by the workflow in §3.5), and storage is **ephemeral** (fine — files auto-delete after 60 min). Keep secrets in HF **Secrets**; never commit `.env`.
 
 ### 3.4 Payments (Razorpay)
 1. **Schema:** re-run [`supabase/schema.sql`](./supabase/schema.sql) (safe to re-run) — it adds the
@@ -119,6 +119,25 @@ Checkout confirms every payment against Razorpay's API (the plan comes from the 
 browser), captures authorized payments, and records each payment once — so the checkout callback
 and the webhook never grant twice. `GET /api/payments/config` shows `"enabled": true` once the
 keys are set.
+
+### 3.5 Keep the free tiers awake (24/7)
+Free plans go idle: the **Hugging Face Space sleeps after 48 h** without a request, and the
+**Supabase project pauses after 7 days** without database activity. The
+[`keep-warm.yml`](./.github/workflows/keep-warm.yml) workflow prevents both — no setup needed:
+
+- every 30 min it requests `/api/health`, waking the Space if needed;
+- daily it calls `/api/health/db`, which writes a `heartbeat` row (re-run `schema.sql` to create the
+  table; without it a read query is used) — Supabase counts real queries, not pings;
+- daily it re-enables itself, so GitHub never auto-disables the schedule (public repos lose
+  scheduled workflows after 60 days without activity).
+
+A failed run means a service was unreachable, and GitHub emails you. Extra safety (optional):
+- add `SUPABASE_URL` + `SUPABASE_ANON_KEY` as **repo secrets** so Supabase stays active even if the
+  backend is down;
+- point a free external monitor (UptimeRobot, cron-job.org) at `https://<user>-<space>.hf.space/api/health`.
+
+If Supabase has *already* paused, restore it once from the Supabase dashboard — pings can't unpause
+it. Only paid tiers (Supabase Pro, upgraded HF hardware) guarantee no idling at all.
 
 ---
 

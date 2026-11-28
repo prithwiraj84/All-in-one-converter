@@ -260,6 +260,16 @@ create table if not exists public.conversion_cache (
 create index if not exists conversion_cache_expires_idx on public.conversion_cache (expires_at);
 alter table public.conversion_cache enable row level security;  -- service-role only
 
+-- ── heartbeat ───────────────────────────────────────────────────────────────
+-- One row the backend rewrites daily (GET /api/health/db, called by the
+-- keep-warm GitHub workflow) so a Free-plan project always has database
+-- activity and is never paused for inactivity. Service-role only.
+create table if not exists public.heartbeat (
+  id         int primary key,
+  pinged_at  timestamptz not null default now()
+);
+alter table public.heartbeat enable row level security;
+
 -- RLS on (service-role bypasses; these allow a signed-in user to read their own).
 alter table public.api_keys     enable row level security;
 alter table public.teams        enable row level security;

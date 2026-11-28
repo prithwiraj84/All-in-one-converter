@@ -160,6 +160,33 @@ async def storage_used(user_id: str) -> int | None:
         return None
 
 
+async def heartbeat() -> str:
+    """A tiny real database query so a Free-plan project registers activity and
+    is never paused for inactivity (Supabase counts queries, not connections).
+    Writes the `heartbeat` row; on an older schema without that table, a read
+    still counts. Returns "write" or "read"; raises if Supabase is unreachable."""
+    async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+        resp = await client.post(
+            f"{settings.supabase_url}/rest/v1/heartbeat",
+            params={"on_conflict": "id"},
+            headers={
+                **_rest_headers(),
+                "Content-Type": "application/json",
+                "Prefer": "resolution=merge-duplicates,return=minimal",
+            },
+            json={"id": 1, "pinged_at": datetime.now(timezone.utc).isoformat()},
+        )
+        if resp.status_code < 300:
+            return "write"
+        resp = await client.get(
+            f"{settings.supabase_url}/rest/v1/profiles",
+            params={"select": "id", "limit": "1"},
+            headers=_rest_headers(),
+        )
+        resp.raise_for_status()
+        return "read"
+
+
 async def supabase_metrics() -> dict | None:
     """Live Supabase project stats from its privileged Prometheus endpoint
     (Basic auth with the service-role key). Returns CPU(load)/RAM/disk/db size."""
