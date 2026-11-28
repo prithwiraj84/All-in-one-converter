@@ -12,7 +12,7 @@ name: Keep services awake
 #
 # Setup: none. It reads the BACKEND_URL repo secret (or variable) and otherwise
 # uses https://<HF_USERNAME>-<HF_SPACE>.hf.space from deploy-hf.yml.
-# Optional: add SUPABASE_URL + SUPABASE_ANON_KEY repo secrets so Supabase is
+# Optional: add SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY repo secrets so Supabase is
 # kept active directly even if the backend is down.
 # A failed run means a service is unreachable — GitHub emails you about it.
 
@@ -62,7 +62,8 @@ jobs:
         if: always() && env.DAILY == 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          # Publishable key (sb_publishable_…); the legacy anon key name still works.
+          SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_ANON_KEY }}
         run: |
           base="${BACKEND_URL%/}"
           case "$base" in http://*) base="https://${base#http://}" ;; esac
@@ -73,10 +74,13 @@ jobs:
             exit 0
           fi
           # Fallback that doesn't depend on the backend: a direct read query.
-          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_ANON_KEY" ]; then
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_KEY" ]; then
+            # New keys aren't JWTs: send them only as apikey. A legacy anon JWT
+            # (eyJ…) is also sent as the Bearer token.
+            auth=""; case "$SUPABASE_KEY" in sb_*) ;; *) auth="Authorization: Bearer $SUPABASE_KEY" ;; esac
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
               "${SUPABASE_URL%/}/rest/v1/profiles?select=id&limit=1" \
-              -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY" || echo 000)
+              -H "apikey: $SUPABASE_KEY" ${auth:+-H "$auth"} || echo 000)
             echo "direct Supabase query -> HTTP $code"
             if [ "$code" = "200" ]; then exit 0; fi
           fi

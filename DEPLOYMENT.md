@@ -29,11 +29,33 @@ https://<your-frontend-domain>/auth/callback
 ```
 
 ### 1.3 Keys
+Find them under **Project Settings → API Keys** (or the **Connect** button at the top of the dashboard).
+
 | Key | Where it goes |
 |-----|---------------|
 | Project URL | `NEXT_PUBLIC_SUPABASE_URL` (frontend) + `SUPABASE_URL` (backend) |
-| `anon` public key | `NEXT_PUBLIC_SUPABASE_ANON_KEY` (frontend) |
-| `service_role` secret key | `SUPABASE_SERVICE_ROLE_KEY` (**backend only — never expose**) |
+| Publishable key `sb_publishable_…` | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (frontend) |
+| Secret key `sb_secret_…` | `SUPABASE_SECRET_KEY` (**backend only — never expose**) |
+
+### 1.4 Moving off the legacy keys (retired by Supabase in early 2027)
+The legacy `anon` / `service_role` keys (`eyJ…`) keep working — under the old names
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` — until you disable them. Old and new
+keys work side by side, so switch one place at a time:
+
+1. **Supabase → Settings → API Keys:** create the publishable and secret keys if you only see legacy ones.
+2. **Backend (HF Space → Settings → Variables and secrets):** add the secret `SUPABASE_SECRET_KEY`.
+   After the Space restarts, check `https://<user>-<space>.hf.space/api/health/db` shows `"status":"ok"`.
+3. **Frontend (Vercel → Settings → Environment Variables):** add
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, then **redeploy** (public vars are baked in at build time).
+   Sign in and run a tool to confirm.
+4. **GitHub (optional keep-awake fallback):** add the repo secret `SUPABASE_PUBLISHABLE_KEY`.
+5. Once everything works, delete `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and
+   `SUPABASE_ANON_KEY`, then **disable the legacy keys** in Supabase. That step is reversible — you
+   can re-enable them if something was missed.
+
+The secret key goes only in the `apikey` header (it isn't a JWT); the backend handles that
+automatically. The admin panel's live Supabase metrics may show "unavailable" once the legacy key
+is gone — the rest of the app is unaffected.
 
 ---
 
@@ -46,7 +68,7 @@ https://<your-frontend-domain>/auth/callback
 ### Frontend (`frontend/.env.local`)
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 NEXT_PUBLIC_API_URL=https://your-backend-domain
 NEXT_PUBLIC_SITE_URL=https://your-frontend-domain
 ```
@@ -62,7 +84,7 @@ RATE_LIMIT_PER_MINUTE=60
 APP_SECRET_KEY=<random-strong-secret>
 STORAGE_DIR=/app/storage
 SUPABASE_URL=https://xxxx.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=eyJ...
+SUPABASE_SECRET_KEY=sb_secret_...
 ```
 
 ---
@@ -76,7 +98,7 @@ frontend goes on **Vercel**. Your single GitHub repo stays the source of truth.
 ### 3.1 Backend → Hugging Face Space (Docker)
 1. **Create the Space:** huggingface.co → **New Space → SDK: Docker**. Note the `<user>/<space>`.
 2. **Set env** in the Space → **Settings → Variables and secrets**:
-   - **Secrets** (encrypted): `SUPABASE_SERVICE_ROLE_KEY`, `APP_SECRET_KEY`
+   - **Secrets** (encrypted): `SUPABASE_SECRET_KEY`, `APP_SECRET_KEY`
    - **Variables**: `ENVIRONMENT=production`, `SUPABASE_URL=https://<ref>.supabase.co`,
      `MAX_UPLOAD_MB=1024` (optional `CORS_ORIGINS=<custom-domain>` — `*.vercel.app` is already allowed)
 3. **Ship the code** (automated, single-repo):
@@ -91,7 +113,7 @@ frontend goes on **Vercel**. Your single GitHub repo stays the source of truth.
 1. Vercel → **New Project** → import the repo → **Root Directory = `frontend`**. (Vercel builds Next.js natively — the `frontend/Dockerfile` is ignored.)
 2. **Environment Variables:**
    - `NEXT_PUBLIC_API_URL` = `https://<user>-<space>.hf.space` (your HF backend URL)
-   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
    - `NEXT_PUBLIC_SITE_URL` = your Vercel URL
 3. Deploy. (Changing any `NEXT_PUBLIC_*` later needs a **redeploy** — they're baked into the build.)
 
@@ -132,7 +154,7 @@ Free plans go idle: the **Hugging Face Space sleeps after 48 h** without a reque
   scheduled workflows after 60 days without activity).
 
 A failed run means a service was unreachable, and GitHub emails you. Extra safety (optional):
-- add `SUPABASE_URL` + `SUPABASE_ANON_KEY` as **repo secrets** so Supabase stays active even if the
+- add `SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY` as **repo secrets** so Supabase stays active even if the
   backend is down;
 - point a free external monitor (UptimeRobot, cron-job.org) at `https://<user>-<space>.hf.space/api/health`.
 
@@ -147,7 +169,7 @@ The repo also ships a [`render.yaml`](./render.yaml) blueprint for the **backend
 web service (free plan, no persistent disk).
 
 1. Push this repo to GitHub.
-2. Render: **New → Blueprint**, select the repo. Fill the `sync: false` secrets (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
+2. Render: **New → Blueprint**, select the repo. Fill the `sync: false` secrets (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`).
 3. Point the frontend's `NEXT_PUBLIC_API_URL` at the backend's Render URL and redeploy.
 
 > ⚠️ Render's **free** tier is 512 MB RAM — enough for PDF/image/OCR/audio, but
@@ -167,7 +189,7 @@ docker run -d -p 8000:8000 --env-file backend/.env -v aio_storage:/app/storage a
 docker build -t aio-frontend ./frontend \
   --build-arg NEXT_PUBLIC_API_URL=https://your-backend-domain \
   --build-arg NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co \
-  --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ... \
+  --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_... \
   --build-arg NEXT_PUBLIC_SITE_URL=https://your-frontend-domain
 docker run -d -p 3000:3000 aio-frontend
 ```

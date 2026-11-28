@@ -17,7 +17,7 @@ from pathlib import Path
 import httpx
 
 from app.config import settings
-from app.core import redis_rest
+from app.core import redis_rest, supa
 
 logger = logging.getLogger("aio.cache")
 _TIMEOUT = httpx.Timeout(5.0)
@@ -28,7 +28,7 @@ def enabled() -> bool:
     if settings.cache_backend == "redis":
         return redis_rest.enabled()
     if settings.cache_backend == "supabase":
-        return bool(settings.supabase_url and settings.supabase_service_role_key)
+        return supa.is_configured()
     return False
 
 
@@ -48,8 +48,7 @@ def make_key(input_hashes: list[str], tool: str, options: dict, user_id: str | N
 
 
 def _supa_headers() -> dict[str, str]:
-    key = settings.supabase_service_role_key or ""
-    return {"apikey": key, "Authorization": f"Bearer {key}"}
+    return supa.service_headers()
 
 
 async def get(key: str) -> dict | None:

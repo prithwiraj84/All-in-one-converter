@@ -14,15 +14,14 @@ from pathlib import Path
 import httpx
 
 from app.config import settings
+from app.core import supa
 
 logger = logging.getLogger("aio.objstore")
 _TIMEOUT = httpx.Timeout(30.0)
 
 
 def enabled() -> bool:
-    return settings.storage_backend == "supabase" and bool(
-        settings.supabase_url and settings.supabase_service_role_key
-    )
+    return settings.storage_backend == "supabase" and supa.is_configured()
 
 
 def output_key(job_id: str, filename: str) -> str:
@@ -53,11 +52,7 @@ async def download(key: str, local_path: Path) -> bool:
 
 
 def _headers(content_type: str | None = None) -> dict[str, str]:
-    key = settings.supabase_service_role_key or ""
-    h = {"apikey": key, "Authorization": f"Bearer {key}"}
-    if content_type:
-        h["Content-Type"] = content_type
-    return h
+    return supa.service_headers({"Content-Type": content_type} if content_type else None)
 
 
 async def upload(local_path: Path, key: str) -> bool:

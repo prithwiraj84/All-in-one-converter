@@ -26,7 +26,7 @@ This folder is deployed to **Hugging Face Spaces** (Docker SDK). The frontend
 Set these under **Settings → Variables and secrets**:
 
 **Secrets** (encrypted):
-- `SUPABASE_SERVICE_ROLE_KEY` — Supabase service-role key (full DB access — never commit)
+- `SUPABASE_SECRET_KEY` — Supabase secret key, `sb_secret_…` (full DB access — never commit). The legacy `SUPABASE_SERVICE_ROLE_KEY` still works until Supabase retires it in early 2027.
 - `APP_SECRET_KEY` — any long random string
 
 **Variables**:

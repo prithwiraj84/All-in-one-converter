@@ -24,12 +24,24 @@ _TIMEOUT = httpx.Timeout(6.0)
 
 
 def is_configured() -> bool:
-    return bool(settings.supabase_url and settings.supabase_service_role_key)
+    return bool(settings.supabase_url and settings.supabase_key)
+
+
+def service_headers(extra: dict[str, str] | None = None) -> dict[str, str]:
+    """Server-side auth headers for Supabase's APIs (REST, Storage, Auth admin).
+    New secret keys (sb_secret_…) aren't JWTs and must go only in `apikey`;
+    the legacy service_role JWT is also sent as the Bearer token, as before."""
+    key = settings.supabase_key or ""
+    headers = {"apikey": key}
+    if not key.startswith("sb_"):
+        headers["Authorization"] = f"Bearer {key}"
+    if extra:
+        headers.update(extra)
+    return headers
 
 
 def _rest_headers() -> dict[str, str]:
-    key = settings.supabase_service_role_key or ""
-    return {"apikey": key, "Authorization": f"Bearer {key}"}
+    return service_headers()
 
 
 def start_of_utc_day_iso() -> str:
@@ -43,8 +55,9 @@ async def validate_token(token: str) -> dict | None:
     fail open instead of wrongly rejecting users during an outage.
     """
     url = f"{settings.supabase_url}/auth/v1/user"
+    # The project key identifies the app; the user's own JWT is the Bearer token.
     headers = {
-        "apikey": settings.supabase_service_role_key or "",
+        "apikey": settings.supabase_key or "",
         "Authorization": f"Bearer {token}",
     }
     async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
@@ -195,7 +208,10 @@ async def supabase_metrics() -> dict | None:
     url = f"{settings.supabase_url}/customer/v1/privileged/metrics"
     try:
         async with httpx.AsyncClient(timeout=15) as client:
-            resp = await client.get(url, auth=("service_role", settings.supabase_service_role_key or ""))
+            # Basic auth as service_role. The docs don't yet cover new secret keys
+            # here, so use the legacy key while it exists (failure -> "unavailable").
+            key = settings.supabase_service_role_key or settings.supabase_key or ""
+            resp = await client.get(url, auth=("service_role", key))
         if resp.status_code != 200:
             return None
         lines = resp.text.splitlines()
@@ -1129,8 +1145,7 @@ async def send_invite_email(email: str) -> bool:
     — the caller treats email as best-effort."""
     if not is_configured():
         return False
-    key = settings.supabase_service_role_key or ""
-    headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    headers = service_headers({"Content-Type": "application/json"})
     params = {"redirect_to": f"{settings.app_url.rstrip('/')}/login"}
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:

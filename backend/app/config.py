@@ -64,7 +64,15 @@ class Settings(BaseSettings):
 
     # Optional Supabase (service role — backend only)
     supabase_url: str | None = None
+    # New secret key (sb_secret_…) — preferred. The legacy service_role JWT
+    # still works until Supabase retires legacy keys (early 2027).
+    supabase_secret_key: str | None = None
     supabase_service_role_key: str | None = None
+
+    @property
+    def supabase_key(self) -> str | None:
+        """Server-side Supabase key: the new secret key, else the legacy one."""
+        return self.supabase_secret_key or self.supabase_service_role_key
 
     # Transactional email (team invitations). Tries Resend, then SMTP, then
     # falls back to Supabase's invite email. All optional — invites still work

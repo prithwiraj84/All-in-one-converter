@@ -37,5 +37,6 @@ services:
         generateValue: true
       - key: SUPABASE_URL
         sync: false
-      - key: SUPABASE_SERVICE_ROLE_KEY
+      # Secret key (sb_secret_…); replaces the legacy SUPABASE_SERVICE_ROLE_KEY.
+      - key: SUPABASE_SECRET_KEY
         sync: false

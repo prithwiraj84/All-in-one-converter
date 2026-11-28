@@ -343,7 +343,7 @@ npm run dev
 
 ```bash
 cp backend/.env.example backend/.env
-cp .env.example .env                 # set NEXT_PUBLIC_SUPABASE_URL / _ANON_KEY
+cp .env.example .env                 # set NEXT_PUBLIC_SUPABASE_URL / _PUBLISHABLE_KEY
 docker compose up --build
 ```
 
@@ -373,7 +373,7 @@ Deploy both services with the included [`render.yaml`](render.yaml) blueprint. S
 2. Run [`supabase/schema.sql`](supabase/schema.sql) in the SQL editor.
 3. **Authentication → Providers**: enable **Email**, **Google** and **GitHub**. Add the redirect URL
    `http://localhost:3000/auth/callback` (and your production equivalent).
-4. Copy your **Project URL** + **anon key** into the frontend env, and the **service-role key** into the backend env *(server-only)*.
+4. Copy your **Project URL** + **publishable key** into the frontend env, and the **secret key** into the backend env *(server-only)* — both under **Settings → API Keys**.
 
 <details>
 <summary><b>🔑 Environment variables (click to expand)</b></summary>
@@ -385,7 +385,7 @@ Deploy both services with the included [`render.yaml`](render.yaml) blueprint. S
 | Variable | Purpose |
 |:---|:---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key (`sb_publishable_…`) |
 | `NEXT_PUBLIC_API_URL` | Backend base URL (e.g. `http://localhost:8000`) |
 | `NEXT_PUBLIC_SITE_URL` | Public site URL (for SEO / sitemap) |
 
@@ -394,7 +394,7 @@ Deploy both services with the included [`render.yaml`](render.yaml) blueprint. S
 | Variable | Purpose |
 |:---|:---|
 | `SUPABASE_URL` | Supabase project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-only service-role key |
+| `SUPABASE_SECRET_KEY` | Server-only secret key (`sb_secret_…`) |
 | `ALLOWED_ORIGINS` | CORS allow-list |
 
 > 📖 Full reference lives in [`.env.example`](.env.example) and [DEPLOYMENT.md](DEPLOYMENT.md).
