@@ -330,3 +330,46 @@ grant select on public.site_settings to anon, authenticated;
 insert into storage.buckets (id, name, public)
 values ('site-assets', 'site-assets', true)
 on conflict (id) do update set public = true;
+
+-- ── Discount coupons (Admin Panel → Coupons) ───────────────────────────────
+-- Created and edited by admins through the backend (server key); checked and
+-- priced on the server at checkout. Amounts are in paise (₹1 = 100).
+create table if not exists public.coupons (
+  id                   uuid primary key default gen_random_uuid(),
+  code                 text not null,                     -- stored upper-case
+  description          text not null default '',          -- internal note
+  discount_type        text not null check (discount_type in ('percent', 'fixed')),
+  discount_value       integer not null check (discount_value > 0),
+  max_discount         integer,                           -- cap for percent coupons
+  plans                text[] not null default array['pro', 'business'],
+  starts_at            timestamptz,
+  expires_at           timestamptz,
+  max_redemptions      integer,                           -- total uses (null = unlimited)
+  max_per_user         integer default 1,                 -- uses per person (null = unlimited)
+  first_purchase_only  boolean not null default false,
+  allowed_emails       text[] not null default '{}',      -- empty = everyone
+  auto_apply           boolean not null default false,    -- applied at checkout without a code
+  active               boolean not null default true,
+  created_at           timestamptz not null default now(),
+  updated_at           timestamptz not null default now()
+);
+create unique index if not exists coupons_code_idx on public.coupons (code);
+alter table public.coupons enable row level security;  -- backend only
+
+-- One row per used coupon. Kept when the coupon or the account is deleted, so
+-- discount reports stay correct.
+create table if not exists public.coupon_redemptions (
+  id               uuid primary key default gen_random_uuid(),
+  coupon_id        uuid references public.coupons (id) on delete set null,
+  code             text not null,
+  user_id          uuid references auth.users (id) on delete set null,
+  payment_id       text not null unique,                  -- payments.id (coupon_… for 100%-off)
+  plan             subscription_plan not null,
+  original_amount  integer not null,
+  discount_amount  integer not null,
+  final_amount     integer not null,
+  currency         text not null,
+  created_at       timestamptz not null default now()
+);
+create index if not exists coupon_redemptions_coupon_idx on public.coupon_redemptions (coupon_id, user_id);
+alter table public.coupon_redemptions enable row level security;  -- backend only

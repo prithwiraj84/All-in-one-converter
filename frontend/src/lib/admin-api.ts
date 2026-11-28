@@ -197,6 +197,53 @@ export interface PaymentRow {
   amount: number;
   currency: string;
   created_at: string;
+  /** Coupon used for this payment, if any. */
+  coupon_code?: string | null;
+  discount_amount?: number;
+}
+
+export type CouponStatus = "active" | "paused" | "scheduled" | "expired" | "used_up";
+
+/** Everything an admin can set on a coupon. Amounts are in paise (₹1 = 100). */
+export interface CouponInput {
+  code: string;
+  description: string;
+  discount_type: "percent" | "fixed";
+  discount_value: number;
+  max_discount: number | null;
+  plans: ("pro" | "business")[];
+  starts_at: string | null;
+  expires_at: string | null;
+  max_redemptions: number | null;
+  max_per_user: number | null;
+  first_purchase_only: boolean;
+  allowed_emails: string[];
+  auto_apply: boolean;
+  active: boolean;
+}
+
+export interface CouponRow extends CouponInput {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  uses: number;
+  discount_total: number;
+  revenue: number;
+  status: CouponStatus;
+}
+
+export interface RedemptionRow {
+  id: string;
+  code: string;
+  user_id: string | null;
+  user_email: string | null;
+  payment_id: string;
+  plan: string;
+  original_amount: number;
+  discount_amount: number;
+  final_amount: number;
+  currency: string;
+  created_at: string;
 }
 
 export interface TeamMemberRow {
@@ -275,6 +322,12 @@ export const adminApi = {
   deleteKey: (id: string) => send<{ ok: true }>("DELETE", `/api-keys/${id}`),
 
   payments: () => adminFetch<{ payments: PaymentRow[]; totals: Record<string, number> }>("/payments"),
+
+  coupons: () => adminFetch<{ coupons: CouponRow[]; prices: Record<string, number> }>("/coupons"),
+  createCoupon: (body: CouponInput) => send<CouponRow>("POST", "/coupons", body),
+  updateCoupon: (id: string, body: Partial<CouponInput>) => send<CouponRow>("PATCH", `/coupons/${id}`, body),
+  deleteCoupon: (id: string) => send<{ ok: true }>("DELETE", `/coupons/${id}`),
+  couponRedemptions: (id: string) => adminFetch<{ redemptions: RedemptionRow[] }>(`/coupons/${id}/redemptions`),
 
   site: () => adminFetch<SiteSettings>("/site"),
   saveSite: (body: Omit<SiteSettings, "icon" | "updated_at">) => send<SiteSettings>("PUT", "/site", body),

@@ -1,0 +1,357 @@
+"use client";
+
+import * as React from "react";
+import { Check, Loader2, Lock, Tag, X } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { createClient } from "@/lib/supabase/client";
+import { forgetCoupon, normalizeCoupon, savedCoupon } from "@/lib/coupon-link";
+import {
+  createOrder,
+  devUpgrade,
+  formatPrice,
+  getPaymentConfig,
+  getQuote,
+  redeemCoupon,
+  verifyPayment,
+  type PaymentConfig,
+  type Quote,
+  type RazorpayResult,
+} from "@/lib/payments";
+import { useSiteSettings } from "@/providers/site-settings-provider";
+
+interface RazorpayInstance {
+  open: () => void;
+  on: (event: string, handler: (resp: unknown) => void) => void;
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => RazorpayInstance;
+  }
+}
+
+const CHECKOUT_SRC = "https://checkout.razorpay.com/v1/checkout.js";
+
+function loadRazorpay(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (window.Razorpay) return resolve(true);
+    const existing = document.querySelector<HTMLScriptElement>(`script[src="${CHECKOUT_SRC}"]`);
+    if (existing) {
+      existing.addEventListener("load", () => resolve(true));
+      existing.addEventListener("error", () => resolve(false));
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = CHECKOUT_SRC;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
+async function accessToken(): Promise<string | null> {
+  const { data } = await createClient().auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
+function finish(message: string) {
+  forgetCoupon();
+  toast.success(message);
+  window.setTimeout(() => window.location.reload(), 1200);
+}
+
+/**
+ * Order summary shown before payment: plan, price, coupon box and total.
+ * "Pay" opens Razorpay with the server-priced amount; a 100%-off coupon
+ * activates the plan directly.
+ */
+export function CheckoutDialog({
+  plan,
+  open,
+  onOpenChange,
+}: {
+  plan: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const site = useSiteSettings();
+  const planName = plan.charAt(0).toUpperCase() + plan.slice(1);
+  const [config, setConfig] = React.useState<PaymentConfig | null>(null);
+  const [quote, setQuote] = React.useState<Quote | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const [paying, setPaying] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [showCode, setShowCode] = React.useState(false);
+  const [code, setCode] = React.useState("");
+  const [codeError, setCodeError] = React.useState<string | null>(null);
+  const [applying, setApplying] = React.useState(false);
+
+  /** Price the plan; with a code, fall back to the normal price if it's rejected. */
+  const price = React.useCallback(
+    async (coupon: string | null): Promise<boolean> => {
+      const token = await accessToken();
+      if (!token) {
+        window.location.href = `/login?redirectedFrom=${encodeURIComponent(window.location.pathname)}`;
+        return false;
+      }
+      try {
+        setQuote(await getQuote(plan, token, coupon));
+        setCodeError(null);
+        return true;
+      } catch (e) {
+        if (!coupon) throw e;
+        setCodeError((e as Error).message);
+        setQuote(await getQuote(plan, token, null));
+        return false;
+      }
+    },
+    [plan],
+  );
+
+  React.useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    setCodeError(null);
+    const stored = savedCoupon();
+    setCode(stored ?? "");
+    setShowCode(Boolean(stored));
+    (async () => {
+      try {
+        const [cfg] = await Promise.all([getPaymentConfig(), price(stored)]);
+        if (!cancelled) setConfig(cfg);
+      } catch (e) {
+        if (!cancelled) setError((e as Error).message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, price]);
+
+  async function applyCode(e: React.FormEvent) {
+    e.preventDefault();
+    const c = normalizeCoupon(code);
+    if (!c) return;
+    setApplying(true);
+    try {
+      if (await price(c)) toast.success(`Coupon ${c} applied.`);
+    } catch (err) {
+      setCodeError((err as Error).message);
+    } finally {
+      setApplying(false);
+    }
+  }
+
+  async function removeCode() {
+    setCode("");
+    forgetCoupon();
+    setApplying(true);
+    try {
+      await price(null);
+    } finally {
+      setApplying(false);
+    }
+  }
+
+  async function pay() {
+    if (!quote || paying) return;
+    const token = await accessToken();
+    if (!token) {
+      window.location.href = "/login?redirectedFrom=/dashboard";
+      return;
+    }
+    const couponCode = quote.coupon && !quote.coupon.auto_applied ? quote.coupon.code : null;
+    setPaying(true);
+    setError(null);
+    try {
+      if (quote.free && quote.coupon) {
+        await redeemCoupon(plan, quote.coupon.code, token);
+        onOpenChange(false);
+        finish(`You're on ${planName} now — free with coupon ${quote.coupon.code}! 🎉`);
+        return;
+      }
+      if (!config?.enabled) {
+        if (config?.dev_mode) {
+          await devUpgrade(plan, token);
+          onOpenChange(false);
+          finish(`${planName} unlocked (test mode) — no payment needed 🎉`);
+          return;
+        }
+        throw new Error(`Payments aren't available right now. Please try again shortly or email ${site.contact_email}.`);
+      }
+      const order = await createOrder(plan, token, couponCode);
+      if (!(await loadRazorpay()) || !window.Razorpay) {
+        throw new Error("Couldn't load the payment window. Check your connection and try again.");
+      }
+      // Close our dialog first: its focus lock would block clicks inside Razorpay's window.
+      onOpenChange(false);
+      const rzp = new window.Razorpay({
+        key: order.key_id,
+        amount: order.amount,
+        currency: order.currency,
+        order_id: order.order_id,
+        name: site.site_name,
+        description: quote.coupon ? `${planName} plan · ${quote.coupon.code}` : `${planName} plan`,
+        prefill: { email: order.email ?? undefined },
+        theme: { color: site.theme_color },
+        handler: async (resp: unknown) => {
+          try {
+            await verifyPayment(plan, resp as RazorpayResult, token);
+            finish(`You're on ${planName} now! 🎉 Enjoy the upgrade.`);
+          } catch (err) {
+            toast.error(
+              (err as Error).message ||
+                `We couldn't confirm the payment. If you were charged it'll be applied shortly — or email ${site.contact_email}.`,
+            );
+          }
+        },
+      });
+      rzp.on("payment.failed", () => toast.error("Payment failed or was cancelled."));
+      rzp.open();
+    } catch (err) {
+      setError((err as Error).message || "Something went wrong starting checkout.");
+    } finally {
+      setPaying(false);
+    }
+  }
+
+  const days = config?.plans?.[plan]?.period_days ?? config?.period_days ?? 30;
+  const cur = quote?.currency ?? "INR";
+  const typed = quote?.coupon && !quote.coupon.auto_applied;
+  const canPay = !!quote && !loading && (quote.free || config?.enabled || config?.dev_mode);
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !paying && onOpenChange(o)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Get {planName}</DialogTitle>
+          <DialogDescription>Review your order. You can add a coupon before paying.</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="space-y-4">
+          {loading && !quote ? (
+            <div className="flex items-center justify-center gap-2 py-10 text-slate-500">
+              <Loader2 className="h-5 w-5 animate-spin" /> Getting your price…
+            </div>
+          ) : quote ? (
+            <>
+              <dl className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/60 p-4 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-slate-600">
+                    {planName} plan · {days} days
+                  </dt>
+                  <dd className={quote.discount ? "text-slate-400 line-through" : "font-medium text-slate-900"}>
+                    {formatPrice(quote.original_amount, cur)}
+                  </dd>
+                </div>
+                {quote.coupon && (
+                  <div className="flex items-center justify-between gap-3 text-emerald-700">
+                    <dt className="flex min-w-0 items-center gap-1.5">
+                      <Tag className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">
+                        {quote.coupon.auto_applied ? "Special offer" : `Coupon ${quote.coupon.code}`} ({quote.coupon.label})
+                      </span>
+                    </dt>
+                    <dd className="shrink-0 font-medium">−{formatPrice(quote.discount, cur)}</dd>
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-2.5">
+                  <dt className="font-semibold text-slate-900">Total</dt>
+                  <dd className="font-display text-2xl font-bold text-slate-900">
+                    {quote.free ? "Free" : formatPrice(quote.amount, cur)}
+                  </dd>
+                </div>
+              </dl>
+
+              {typed ? (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                  <span className="flex items-center gap-1.5">
+                    <Check className="h-4 w-4" /> Coupon <b>{quote.coupon!.code}</b> applied
+                  </span>
+                  <button
+                    type="button"
+                    onClick={removeCode}
+                    disabled={applying || paying}
+                    className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 font-medium hover:bg-emerald-100"
+                  >
+                    <X className="h-3.5 w-3.5" /> Remove
+                  </button>
+                </div>
+              ) : showCode ? (
+                <form onSubmit={applyCode} className="space-y-1.5">
+                  <label htmlFor="coupon-code" className="text-sm font-medium text-slate-800">
+                    Coupon code
+                  </label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="coupon-code"
+                      value={code}
+                      onChange={(e) => {
+                        setCode(e.target.value.toUpperCase());
+                        setCodeError(null);
+                      }}
+                      placeholder="e.g. SAVE20"
+                      autoCapitalize="characters"
+                      autoComplete="off"
+                      maxLength={32}
+                      className="font-mono uppercase"
+                      aria-invalid={!!codeError}
+                    />
+                    <Button type="submit" variant="outline" disabled={!code.trim() || applying}>
+                      {applying ? <Loader2 className="h-4 w-4 animate-spin" /> : "Apply"}
+                    </Button>
+                  </div>
+                  {codeError && <p className="text-sm text-red-600">{codeError}</p>}
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowCode(true)}
+                  className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                >
+                  <Tag className="h-4 w-4" /> Have a coupon code?
+                </button>
+              )}
+
+              <p className="text-xs text-slate-500">
+                {quote.free
+                  ? `No payment needed. Your ${planName} plan starts right away for ${days} days.`
+                  : `One-time payment for ${days} days — it doesn't renew automatically.`}
+              </p>
+            </>
+          ) : null}
+          {error && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={paying}>
+            Cancel
+          </Button>
+          <Button variant="gradient" onClick={pay} disabled={!canPay || paying || applying}>
+            {paying ? <Loader2 className="h-4 w-4 animate-spin" /> : quote?.free ? <Check className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+            {quote?.free
+              ? "Activate for free"
+              : !config?.enabled && config?.dev_mode
+                ? "Unlock (test mode)"
+                : quote
+                  ? `Pay ${formatPrice(quote.amount, cur)} securely`
+                  : "Pay securely"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

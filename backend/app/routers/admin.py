@@ -16,11 +16,11 @@ import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
-from app.core import admin_store, logbuffer, supa
+from app.core import admin_store, coupons, logbuffer, supa
 from app.core.quota import require_admin
 from app.core.sysstats import system_stats
 from app.services import site_icon_service
@@ -323,6 +323,145 @@ async def delete_api_key(key_id: str, admin: dict = Depends(require_admin)) -> d
 async def list_payments(_: dict = Depends(require_admin), limit: int = 200, offset: int = 0) -> dict:
     """Read-only: payment records are financial history and are never edited."""
     return await admin_store.list_payments(limit, offset)
+
+
+# ── Coupons ─────────────────────────────────────────────────────────
+class CouponIn(BaseModel):
+    """Every setting of a discount coupon. Amounts are in paise (₹1 = 100)."""
+
+    code: str
+    description: str = Field("", max_length=200)
+    discount_type: str = "percent"  # percent | fixed
+    discount_value: int = Field(..., ge=1)
+    max_discount: int | None = Field(None, ge=100)  # cap for percent coupons
+    plans: list[str] = Field(default_factory=lambda: list(coupons.PAID_PLANS))
+    starts_at: datetime | None = None
+    expires_at: datetime | None = None
+    max_redemptions: int | None = Field(None, ge=1, le=1_000_000)
+    max_per_user: int | None = Field(1, ge=1, le=1000)
+    first_purchase_only: bool = False
+    allowed_emails: list[str] = Field(default_factory=list, max_length=500)
+    auto_apply: bool = False
+    active: bool = True
+
+    @field_validator("code")
+    @classmethod
+    def _code(cls, v: str) -> str:
+        v = coupons.normalize_code(v)
+        if not coupons.CODE_RE.match(v):
+            raise ValueError("Use 3–32 letters, numbers, - or _ (for example DIWALI20).")
+        return v
+
+    @field_validator("discount_type")
+    @classmethod
+    def _type(cls, v: str) -> str:
+        if v not in ("percent", "fixed"):
+            raise ValueError("Choose a percentage or a fixed amount.")
+        return v
+
+    @field_validator("plans")
+    @classmethod
+    def _plans(cls, v: list[str]) -> list[str]:
+        if not v or any(p not in coupons.PAID_PLANS for p in v):
+            raise ValueError("Pick at least one plan (Pro or Business).")
+        return [p for p in coupons.PAID_PLANS if p in v]
+
+    @field_validator("allowed_emails")
+    @classmethod
+    def _emails(cls, v: list[str]) -> list[str]:
+        out: list[str] = []
+        for e in v:
+            e = e.strip().lower()
+            if not e:
+                continue
+            if not _EMAIL.match(e):
+                raise ValueError(f"{e} isn't a valid email address.")
+            if e not in out:
+                out.append(e)
+        return out
+
+    @field_validator("starts_at", "expires_at")
+    @classmethod
+    def _aware(cls, v: datetime | None) -> datetime | None:
+        return v.replace(tzinfo=timezone.utc) if v and v.tzinfo is None else v
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "CouponIn":
+        if self.discount_type == "percent":
+            if self.discount_value > 100:
+                raise ValueError("A percentage discount can be at most 100%.")
+        else:
+            self.max_discount = None  # only meaningful for percentages
+            if self.discount_value < 100:
+                raise ValueError("A fixed discount must be at least ₹1.")
+        if self.starts_at and self.expires_at and self.expires_at <= self.starts_at:
+            raise ValueError("The end date must be after the start date.")
+        return self
+
+    def to_row(self) -> dict:
+        row = self.model_dump()
+        for k in ("starts_at", "expires_at"):
+            row[k] = row[k].isoformat() if row[k] else None
+        return row
+
+
+class CouponPatch(BaseModel):
+    """Partial update (e.g. just pausing); merged with the stored coupon and re-validated."""
+
+    model_config = {"extra": "forbid"}
+    code: str | None = None
+    description: str | None = None
+    discount_type: str | None = None
+    discount_value: int | None = None
+    max_discount: int | None = None
+    plans: list[str] | None = None
+    starts_at: datetime | None = None
+    expires_at: datetime | None = None
+    max_redemptions: int | None = None
+    max_per_user: int | None = None
+    first_purchase_only: bool | None = None
+    allowed_emails: list[str] | None = None
+    auto_apply: bool | None = None
+    active: bool | None = None
+
+
+@router.get("/coupons")
+async def list_coupons(_: dict = Depends(require_admin)) -> dict:
+    return {"coupons": await coupons.admin_list(), "prices": {p: settings.plan_amount(p) for p in coupons.PAID_PLANS}}
+
+
+@router.post("/coupons", status_code=status.HTTP_201_CREATED)
+async def create_coupon(body: CouponIn, admin: dict = Depends(require_admin)) -> dict:
+    coupon = await coupons.admin_create(body.to_row())
+    _audit(admin, f"created coupon {coupon['code']} ({coupons.label(coupon)})")
+    return coupon
+
+
+@router.patch("/coupons/{coupon_id}")
+async def update_coupon(coupon_id: str, body: CouponPatch, admin: dict = Depends(require_admin)) -> dict:
+    current = await coupons.get(_uuid(coupon_id, "coupon id"))
+    if not current:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Coupon not found.")
+    # Fields sent explicitly (even as null, e.g. clearing an end date) replace the stored ones.
+    changes = body.model_dump(exclude_unset=True)
+    keep = {k: current[k] for k in CouponIn.model_fields if k in current}
+    merged = CouponIn(**{**keep, **changes})
+    coupon = await coupons.admin_update(coupon_id, merged.to_row())
+    _audit(admin, f"updated coupon {coupon['code']}: {', '.join(sorted(changes)) or 'no changes'}")
+    return coupon
+
+
+@router.delete("/coupons/{coupon_id}")
+async def delete_coupon(coupon_id: str, admin: dict = Depends(require_admin)) -> dict:
+    if not await coupons.admin_delete(_uuid(coupon_id, "coupon id")):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Coupon not found.")
+    _audit(admin, f"deleted coupon {coupon_id}")
+    return {"ok": True}
+
+
+@router.get("/coupons/{coupon_id}/redemptions")
+async def coupon_redemptions(coupon_id: str, _: dict = Depends(require_admin)) -> dict:
+    return {"redemptions": await coupons.admin_redemptions(_uuid(coupon_id, "coupon id"))}
 
 
 # ── Site settings (name, colors, icon, announcement, installed app) ─

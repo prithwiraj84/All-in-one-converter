@@ -45,7 +45,7 @@ export default async function PrivacyPage() {
         <li>
           <strong>Payment information.</strong> Paid plans are processed by Razorpay. We do <strong>not</strong> receive or
           store your card, UPI or bank details. We record the Razorpay payment and order IDs, the amount, the plan bought,
-          the date, and when your plan expires.
+          the date, any coupon used and the discount it gave, and when your plan expires.
         </li>
         <li>
           <strong>Technical data, cookies &amp; device storage.</strong> Standard log data (IP address, browser type) for
@@ -94,7 +94,7 @@ export default async function PrivacyPage() {
       <UL>
         <li>account details — email address, name, plan and sign-up date;</li>
         <li>activity details — the tools used, file names, sizes, dates and whether a task succeeded;</li>
-        <li>payment records (as described in section 1) and team and API-key settings.</li>
+        <li>payment records and coupons used (as described in section 1), and team and API-key settings.</li>
       </UL>
       <P>
         Administrators use this only to give support, manage plans and payments, keep the Service secure and prevent abuse.
@@ -122,8 +122,8 @@ export default async function PrivacyPage() {
       <H2>6. Cookies, device storage &amp; advertising</H2>
       <P>
         We use essential cookies for authentication. We also save a few small preferences in your browser’s storage — for
-        example, your cookie choice, or that you closed an announcement banner — so we don’t ask again. These are not used
-        to track you.
+        example, your cookie choice, that you closed an announcement banner, or a coupon code from a link you opened (kept
+        for up to 30 days so checkout can apply it). These are not used to track you.
       </P>
       <P>
         <strong>Installable app.</strong> You can install {name} as an app on your phone, tablet or computer. It is the same

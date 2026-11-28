@@ -179,6 +179,22 @@ Sign in with an email listed in the backend's `ADMIN_EMAILS` → **Dashboard →
    Teams, API keys and Payments (read-only). Admins never see download links or file contents,
    as promised in the Privacy Policy, and every admin action is written to the admin log.
 
+### 3.7 Discount coupons
+Admin Panel → **Coupons** (re-run `schema.sql` once: it creates `coupons` and `coupon_redemptions`).
+
+- **Settings per coupon:** code (or a random one), percent or fixed ₹ discount, maximum discount
+  for percentages, which plans (Pro / Business), optional start and end dates, total uses and uses
+  per customer, first-time buyers only, an optional list of allowed emails, **auto-apply** (no code
+  needed — the biggest eligible offer wins) and active / paused.
+- **Checkout:** "Upgrade" now opens an order summary with a coupon box. The price is calculated on
+  the server when the Razorpay order is created and the coupon is saved in the order's notes, so the
+  browser can't change it. A coupon covering the full price activates the plan without Razorpay;
+  otherwise the minimum charge is ₹1. Discounted prices are rounded to whole rupees.
+- **Share links:** the copy button gives `https://<site>/?coupon=CODE`. The code is remembered on
+  that device for 30 days and filled in at checkout, even if the visitor signs up first.
+- **Reports:** each coupon shows uses, discount given and revenue, with a per-customer usage history;
+  the Payments tab shows the coupon used for each payment. Deleting a coupon keeps its past uses.
+
 ---
 
 ## 4. Alternative: Render (backend)

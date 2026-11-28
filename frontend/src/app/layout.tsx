@@ -5,6 +5,7 @@ import { getSiteSettings, iconUrls } from "@/lib/site-settings";
 import { PWA_EARLY_SCRIPT } from "@/lib/pwa-install";
 import { SiteSettingsProvider } from "@/providers/site-settings-provider";
 import { PwaRegister } from "@/components/pwa/pwa-register";
+import { CouponCapture } from "@/components/checkout/coupon-capture";
 import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -115,6 +116,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Toaster />
               <ConsentBanner />
               <PwaRegister />
+              <CouponCapture />
             </QueryProvider>
           </SiteSettingsProvider>
         </ThemeProvider>

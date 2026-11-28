@@ -468,8 +468,8 @@ export function PaymentsSection({ refreshKey }: { refreshKey: number }) {
           </div>
         ))}
       </div>
-      <TableShell minWidth={720}>
-        <THead cols={["Date", "Customer", "Plan", { label: "Amount", right: true }, "Payment ID"]} />
+      <TableShell minWidth={820}>
+        <THead cols={["Date", "Customer", "Plan", { label: "Amount", right: true }, "Coupon", "Payment ID"]} />
         <tbody className="divide-y divide-slate-100">
           {payments.map((p) => (
             <tr key={p.id} className="hover:bg-slate-50">
@@ -478,14 +478,26 @@ export function PaymentsSection({ refreshKey }: { refreshKey: number }) {
               <td className="px-4 py-3">
                 <PlanBadge plan={p.plan} />
               </td>
-              <td className="whitespace-nowrap px-4 py-3 text-right font-semibold">{fmtMoney(p.amount, p.currency)}</td>
+              <td className="whitespace-nowrap px-4 py-3 text-right font-semibold">
+                {p.amount ? fmtMoney(p.amount, p.currency) : "Free"}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3">
+                {p.coupon_code ? (
+                  <span className="text-xs">
+                    <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-semibold text-slate-800">{p.coupon_code}</code>
+                    {p.discount_amount ? <span className="ml-1 text-emerald-700">−{fmtMoney(p.discount_amount, p.currency)}</span> : null}
+                  </span>
+                ) : (
+                  <span className="text-slate-300">—</span>
+                )}
+              </td>
               <td className="px-4 py-3">
                 <code className="text-xs text-slate-500">{p.id}</code>
               </td>
             </tr>
           ))}
           {payments.length === 0 && (
-            <EmptyRow cols={5} loading={loading && !data}>
+            <EmptyRow cols={6} loading={loading && !data}>
               No payments yet.
             </EmptyRow>
           )}

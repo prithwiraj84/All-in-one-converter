@@ -83,6 +83,13 @@ export default async function TermsPage() {
           error.
         </li>
         <li>
+          <strong>Coupons &amp; discounts.</strong> Coupon codes and offers work only within their stated conditions
+          (plans, dates, number of uses, eligible customers). One coupon applies per order; the best automatic offer is
+          applied if you don&apos;t enter a code. Coupons have no cash value, can&apos;t be exchanged or combined, and we
+          may end or change an offer at any time (purchases already made are not affected). Any refund is limited to the
+          amount you actually paid.
+        </li>
+        <li>
           We may grant complimentary or extended plans at our discretion (for example, for support or promotions). These
           have no cash value and end on the date shown in your dashboard.
         </li>

@@ -1,7 +1,19 @@
+import uuid
+
 import pytest
 
 from app.config import settings
 from app.core import supa
+from app.core.security import RateLimitMiddleware
+
+
+@pytest.fixture(autouse=True)
+def _own_rate_limit_bucket(monkeypatch):
+    """All TestClients share one address, so the per-minute API limiter would
+    start answering 429 part-way through the suite. Give each test its own
+    bucket — the limiter still runs, it just doesn't leak between tests."""
+    key = f"test-{uuid.uuid4().hex}"
+    monkeypatch.setattr(RateLimitMiddleware, "_client", lambda self, request: key)
 
 ADMIN_ID = "11111111-1111-4111-8111-111111111111"
 CONFIRMED = "2026-01-01T00:00:00Z"

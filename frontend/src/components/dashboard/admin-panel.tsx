@@ -22,6 +22,7 @@ import {
   KeyRound,
   CreditCard,
   Palette,
+  TicketPercent,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { API_BASE } from "@/lib/api";
@@ -37,6 +38,7 @@ import {
 import { UsersSection } from "./admin/users-section";
 import { ApiKeysSection, FilesSection, PaymentsSection, TeamsSection } from "./admin/data-sections";
 import { SiteSection } from "./admin/site-section";
+import { CouponsSection } from "./admin/coupons-section";
 
 function fmtNum(n: number | null | undefined): string {
   return n == null ? "—" : n.toLocaleString();
@@ -532,6 +534,7 @@ const TABS = [
   { key: "teams", label: "Teams", icon: UsersRound },
   { key: "keys", label: "API keys", icon: KeyRound },
   { key: "payments", label: "Payments", icon: CreditCard },
+  { key: "coupons", label: "Coupons", icon: TicketPercent },
   { key: "tools", label: "Tool usage", icon: Wrench },
   { key: "system", label: "System", icon: Server },
   { key: "observability", label: "Observability", icon: Activity },
@@ -607,7 +610,7 @@ export function AdminPanel() {
             Admin Panel
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage your website, users, files and payments — visible only to admin accounts.
+            Manage your website, users, files, payments and coupons — visible only to admin accounts.
           </p>
         </div>
         {!accessError && (
@@ -667,6 +670,7 @@ export function AdminPanel() {
               {tab === "teams" && <TeamsSection refreshKey={refreshKey} />}
               {tab === "keys" && <ApiKeysSection refreshKey={refreshKey} />}
               {tab === "payments" && <PaymentsSection refreshKey={refreshKey} />}
+              {tab === "coupons" && <CouponsSection refreshKey={refreshKey} />}
               {tab === "tools" && <ToolsList tools={tools ?? []} />}
               {tab === "system" && <SystemSection data={overview} />}
               {tab === "observability" && <ObservabilitySection />}

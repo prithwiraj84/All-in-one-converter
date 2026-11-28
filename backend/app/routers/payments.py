@@ -7,6 +7,11 @@ create-order) decide the user + plan, the payment must cover the full order, and
 authorized-only payments are captured — then recorded in the `payments` ledger so
 the callback and the webhook never grant the same payment twice.
 
+Coupons (Admin Panel -> Coupons) are priced here on the server: `quote` shows the
+buyer the price, `create-order` charges the discounted amount and stores the
+coupon in the order's notes, and fulfilment records the redemption. A coupon
+that makes the plan free is activated through `redeem` without Razorpay.
+
 Razorpay is called over its REST API with httpx; signatures are verified locally
 with HMAC-SHA256 (no SDK dependency).
 """
@@ -24,7 +29,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from pydantic import BaseModel
 
 from app.config import settings
-from app.core import email as email_mod, supa
+from app.core import coupons, email as email_mod, supa
 from app.core.quota import require_user
 
 logger = logging.getLogger("aio.payments")
@@ -37,6 +42,7 @@ _WEBHOOK_EVENTS = ("payment.authorized", "payment.captured", "order.paid")
 
 class CreateOrderIn(BaseModel):
     plan: str  # "pro" | "business"
+    coupon: str | None = None  # optional coupon code
 
 
 class VerifyIn(BaseModel):
@@ -114,7 +120,19 @@ async def _settle(payment_id: str, order_id: str | None = None) -> dict | None:
         "amount": payment["amount"],
         "currency": payment["currency"],
         "paid_at": datetime.fromtimestamp(ts, timezone.utc) if ts else datetime.now(timezone.utc),
+        # Set by create-order when a coupon was applied (notes are ours, not the browser's).
+        "coupon_id": notes.get("coupon_id"),
+        "coupon_code": notes.get("coupon_code"),
+        "original_amount": _int(notes.get("original_amount")),
+        "discount": _int(notes.get("discount")),
     }
+
+
+def _int(value) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
 
 
 async def _current_until(user_id: str, plan: str) -> datetime | None:
@@ -158,6 +176,8 @@ async def _fulfil(paid: dict) -> tuple[str, bool]:
         if fresh:
             await supa.delete_payment(paid["payment_id"])  # let a retry fulfil it
         raise
+    if paid.get("coupon_code"):
+        await coupons.record_redemption(paid)
     return until, True
 
 
@@ -188,21 +208,44 @@ def config() -> dict:
     }
 
 
+async def _check_plan_choice(user: dict, plan: str) -> None:
+    if settings.plan_amount(plan) is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown plan.")
+    if plan == "pro" and await supa.get_plan(user["id"]) == "business":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You're already on Business — renew Business instead.")
+
+
+@router.post("/quote")
+async def quote(body: CreateOrderIn, user: dict = Depends(require_user)) -> dict:
+    """Price shown in the checkout summary: the plan price, minus a typed coupon
+    code or the best automatic coupon. Invalid codes return 400 with the reason."""
+    await _check_plan_choice(user, body.plan)
+    return await coupons.quote(user, body.plan, body.coupon)
+
+
 @router.post("/create-order")
 async def create_order(body: CreateOrderIn, user: dict = Depends(require_user)) -> dict:
     if not settings.razorpay_enabled:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Payments are not configured yet.")
-    amount = settings.plan_amount(body.plan)
-    if amount is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown plan.")
-    if body.plan == "pro" and await supa.get_plan(user["id"]) == "business":
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You're already on Business — renew Business instead.")
+    await _check_plan_choice(user, body.plan)
+    priced = await coupons.quote(user, body.plan, body.coupon)
+    if priced["free"]:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This coupon makes the plan free — activate it instead.")
+    amount = priced["amount"]
 
+    notes = {"user_id": user["id"], "plan": body.plan}
+    if priced["coupon"]:
+        notes.update(
+            coupon_id=priced["coupon"]["id"],
+            coupon_code=priced["coupon"]["code"],
+            original_amount=str(priced["original_amount"]),
+            discount=str(priced["discount"]),
+        )
     payload = {
         "amount": amount,
         "currency": settings.razorpay_currency,
         "receipt": f"u{user['id'][:8]}-{body.plan}",
-        "notes": {"user_id": user["id"], "plan": body.plan},
+        "notes": notes,
     }
     try:
         order = await _rzp("POST", "/orders", json=payload)
@@ -217,7 +260,46 @@ async def create_order(body: CreateOrderIn, user: dict = Depends(require_user)) 
         "key_id": settings.razorpay_key_id,
         "plan": body.plan,
         "email": user.get("email"),
+        "coupon": priced["coupon"],
+        "discount": priced["discount"],
     }
+
+
+@router.post("/redeem")
+async def redeem(body: CreateOrderIn, background: BackgroundTasks, user: dict = Depends(require_user)) -> dict:
+    """Activate a plan with a 100%-off coupon — no payment involved."""
+    await _check_plan_choice(user, body.plan)
+    if not coupons.normalize_code(body.coupon):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enter a coupon code.")
+    priced = await coupons.quote(user, body.plan, body.coupon)
+    if not priced["free"]:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This coupon gives a discount — continue to payment.")
+    c = priced["coupon"]
+    paid = {
+        # Deterministic per (coupon, user, use number): a double-click or a
+        # parallel request hits the same ledger id, so the plan is granted once.
+        "payment_id": f"coupon_{c['id'][:8]}_{user['id'][:8]}_{c['uses_by_user'] + 1}",
+        "order_id": f"coupon:{c['code']}",
+        "user_id": user["id"],
+        "plan": body.plan,
+        "amount": 0,
+        "currency": priced["currency"],
+        "paid_at": datetime.now(timezone.utc),
+        "coupon_id": c["id"],
+        "coupon_code": c["code"],
+        "original_amount": priced["original_amount"],
+        "discount": priced["discount"],
+    }
+    try:
+        until, fresh = await _fulfil(paid)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("free coupon activation failed for %s", user["id"], exc_info=True)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Couldn't activate the plan. Please try again.") from exc
+    if not fresh:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This coupon was already applied to your account.")
+    background.add_task(email_mod.send_purchase_thankyou, user.get("email"), body.plan, until, amount=0)
+    logger.info("plan %s activated for %s with free coupon %s", body.plan, user["id"], c["code"])
+    return {"plan": body.plan, "until": until, "coupon": c["code"]}
 
 
 @router.post("/verify")

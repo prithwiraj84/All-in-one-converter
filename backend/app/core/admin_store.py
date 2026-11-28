@@ -95,6 +95,11 @@ def search_term(q: str | None) -> str | None:
     return term or None
 
 
+def _quote(value: str) -> str:
+    """Double-quote a value inside a PostgREST in.(...) list."""
+    return '"' + str(value).replace('"', "") + '"'
+
+
 def _page(limit: int, offset: int) -> dict:
     return {"limit": str(min(max(limit, 1), 500)), "offset": str(max(offset, 0))}
 
@@ -334,6 +339,19 @@ async def list_payments(limit: int, offset: int) -> dict:
     rows = await _with_emails(
         await _select("payments", {"select": "*", "order": "created_at.desc", **_page(limit, offset)})
     )
+    if rows:
+        try:
+            used = await _select(
+                "coupon_redemptions",
+                {"payment_id": f"in.({','.join(_quote(r['id']) for r in rows)})", "select": "payment_id,code,discount_amount"},
+            )
+        except AdminStoreError:
+            used = []  # coupons not migrated yet
+        by_payment = {u["payment_id"]: u for u in used}
+        for r in rows:
+            u = by_payment.get(r["id"])
+            r["coupon_code"] = u["code"] if u else None
+            r["discount_amount"] = int(u["discount_amount"]) if u else 0
     totals: dict[str, int] = {}
     for r in rows:
         totals[r.get("currency") or "INR"] = totals.get(r.get("currency") or "INR", 0) + int(r.get("amount") or 0)
