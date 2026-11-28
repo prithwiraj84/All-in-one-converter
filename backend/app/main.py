@@ -111,7 +111,7 @@ for router in all_routers:
     app.include_router(router, dependencies=deps)
 
 
-@app.get("/", tags=["health"])
+@app.api_route("/", methods=["GET", "HEAD"], tags=["health"])
 def root() -> dict:
     return {
         "name": "All in one converter API",

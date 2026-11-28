@@ -21,8 +21,9 @@ _DB_CACHE_SECONDS = 60
 _db_cache: dict = {"ts": 0.0, "result": None}
 
 
-@router.get("/health")
-@router.get("/api/health")
+# HEAD too: uptime monitors (e.g. UptimeRobot) check with HEAD by default.
+@router.api_route("/health", methods=["GET", "HEAD"])
+@router.api_route("/api/health", methods=["GET", "HEAD"])
 def health() -> dict:
     """Liveness probe + which optional binaries are available."""
     return {

@@ -64,3 +64,11 @@ def test_db_heartbeat_without_supabase(monkeypatch):
     res = client.get("/api/health/db")
     assert res.status_code == 503
     assert res.json()["status"] == "not_configured"
+
+
+def test_health_answers_head_requests():
+    # Uptime monitors such as UptimeRobot check with HEAD by default.
+    for path in ("/api/health", "/health", "/"):
+        res = client.head(path)
+        assert res.status_code == 200, path
+        assert res.content == b""
