@@ -41,10 +41,13 @@ jobs:
     steps:
       - name: Keep the Hugging Face Space awake
         run: |
-          url="${BACKEND_URL%/}/api/health"
+          base="${BACKEND_URL%/}"
+          # Spaces redirect http:// to https://, so go straight to https.
+          case "$base" in http://*) base="https://${base#http://}" ;; esac
+          url="$base/api/health"
           # A sleeping Space needs a minute or two to boot, so keep retrying.
           for attempt in $(seq 1 10); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$url" || echo 000)
+            code=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 60 "$url" || echo 000)
             echo "attempt $attempt: GET /api/health -> HTTP $code"
             if [ "$code" = "200" ]; then
               echo "Backend is awake."
@@ -61,7 +64,9 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          body=$(curl -s --max-time 60 "${BACKEND_URL%/}/api/health/db" || true)
+          base="${BACKEND_URL%/}"
+          case "$base" in http://*) base="https://${base#http://}" ;; esac
+          body=$(curl -sL --max-time 60 "$base/api/health/db" || true)
           echo "GET /api/health/db -> $body"
           if echo "$body" | grep -q '"status":"ok"'; then
             echo "Supabase heartbeat recorded."
