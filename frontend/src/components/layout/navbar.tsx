@@ -11,6 +11,7 @@ import { useUser } from "@/hooks/use-user";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/shared/logo";
 import { ToolSearch } from "@/components/tools/tool-search";
+import { InstallAppButton } from "@/components/pwa/install-app-button";
 import { UserMenu } from "./user-menu";
 
 const NAV_CATEGORIES = CATEGORIES.filter((c) => toolsByCategory(c.key).length > 0);
@@ -230,6 +231,7 @@ export function Navbar() {
                     </Button>
                   </>
                 )}
+                <InstallAppButton size="default" className="w-full" />
               </div>
             </div>
           </motion.div>

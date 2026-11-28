@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { SITE } from "@/lib/site-config";
+import { getSiteSettings, iconUrls } from "@/lib/site-settings";
+import { PWA_EARLY_SCRIPT } from "@/lib/pwa-install";
+import { SiteSettingsProvider } from "@/providers/site-settings-provider";
+import { PwaRegister } from "@/components/pwa/pwa-register";
 import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -24,45 +28,57 @@ const jetbrains = JetBrains_Mono({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE.url),
-  title: {
-    default: `${SITE.name} — ${SITE.tagline}`,
-    template: `%s · ${SITE.name}`,
-  },
-  description: SITE.description,
-  applicationName: SITE.name,
-  keywords: [
-    "file converter",
-    "pdf tools",
-    "merge pdf",
-    "compress pdf",
-    "image converter",
-    "video converter",
-    "ocr",
-    "online file tools",
-  ],
-  authors: [{ name: SITE.name }],
-  creator: SITE.name,
-  openGraph: {
-    type: "website",
-    locale: "en_US",
-    url: SITE.url,
-    siteName: SITE.name,
-    title: `${SITE.name} — ${SITE.tagline}`,
-    description: SITE.description,
-    images: [{ url: SITE.ogImage, width: 1200, height: 630, alt: SITE.name }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: `${SITE.name} — ${SITE.tagline}`,
-    description: SITE.description,
-    creator: SITE.twitter,
-    site: SITE.twitter,
-    images: [SITE.ogImage],
-  },
-  robots: { index: true, follow: true },
-};
+/** Name, description and icons come from Admin Panel → Site & app (falling
+ *  back to the built-in values), so an admin can rebrand without a deploy. */
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getSiteSettings();
+  const icons = iconUrls(site);
+  const title = site.tagline ? `${site.site_name} — ${site.tagline}` : site.site_name;
+  return {
+    metadataBase: new URL(SITE.url),
+    title: { default: title, template: `%s · ${site.site_name}` },
+    description: site.description,
+    applicationName: site.site_name,
+    keywords: [
+      "file converter",
+      "pdf tools",
+      "merge pdf",
+      "compress pdf",
+      "image converter",
+      "video converter",
+      "ocr",
+      "online file tools",
+    ],
+    authors: [{ name: site.site_name }],
+    creator: site.site_name,
+    icons: {
+      icon: [
+        { url: icons.favicon, type: icons.faviconType, sizes: "any" },
+        ...(icons.png32 ? [{ url: icons.png32, type: "image/png", sizes: "32x32" }] : []),
+      ],
+      apple: [{ url: icons.apple, sizes: "180x180", type: "image/png" }],
+    },
+    appleWebApp: { capable: true, title: site.short_name, statusBarStyle: "default" },
+    openGraph: {
+      type: "website",
+      locale: "en_US",
+      url: SITE.url,
+      siteName: site.site_name,
+      title,
+      description: site.description,
+      images: [{ url: SITE.ogImage, width: 1200, height: 630, alt: site.site_name }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description: site.description,
+      creator: SITE.twitter,
+      site: SITE.twitter,
+      images: [SITE.ogImage],
+    },
+    robots: { index: true, follow: true },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: [
@@ -73,7 +89,8 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const site = await getSiteSettings();
   return (
     <html
       lang="en"
@@ -81,18 +98,25 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       style={{ colorScheme: "light" }}
       suppressHydrationWarning
     >
+      <head>
+        {/* Catch the browser's "install app" event before React loads. */}
+        <script dangerouslySetInnerHTML={{ __html: PWA_EARLY_SCRIPT }} />
+      </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} forcedTheme="light">
-          <QueryProvider>
-            <NavProgress />
-            <ErrorReporter />
-            <WelcomeOnboard />
-            <FundingChoices />
-            <AdsenseLoader />
-            {children}
-            <Toaster />
-            <ConsentBanner />
-          </QueryProvider>
+          <SiteSettingsProvider value={site}>
+            <QueryProvider>
+              <NavProgress />
+              <ErrorReporter />
+              <WelcomeOnboard />
+              <FundingChoices />
+              <AdsenseLoader />
+              {children}
+              <Toaster />
+              <ConsentBanner />
+              <PwaRegister />
+            </QueryProvider>
+          </SiteSettingsProvider>
         </ThemeProvider>
       </body>
     </html>

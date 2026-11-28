@@ -9,10 +9,12 @@ import {
   AccordionTrigger,
   AccordionContent,
 } from "@/components/ui/accordion";
-import { FAQS, SITE } from "@/lib/site-config";
+import { FAQS } from "@/lib/site-config";
+import { getSiteSettings } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 
-export function FaqSection() {
+export async function FaqSection() {
+  const { contact_email } = await getSiteSettings();
   return (
     <section id="faq" className="relative overflow-hidden py-16 sm:py-24">
       {/* Background accents */}
@@ -50,7 +52,7 @@ export function FaqSection() {
             Still have questions?
           </p>
           <Button asChild variant="outline" size="sm">
-            <Link href={SITE.email ? `mailto:${SITE.email}` : "/#"}>Contact support</Link>
+            <Link href={`mailto:${contact_email}`}>Contact support</Link>
           </Button>
         </div>
       </Container>

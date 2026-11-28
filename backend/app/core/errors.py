@@ -30,6 +30,13 @@ class BinaryNotFoundError(ProcessingError):
         )
 
 
+class AdminStoreError(ProcessingError):
+    """An admin-panel data operation failed; the message is shown to the admin."""
+
+    def __init__(self, message: str, http_status: int = 502):
+        super().__init__(message, code="admin_store_error", http_status=http_status)
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(ProcessingError)
     async def _processing_error(_: Request, exc: ProcessingError) -> JSONResponse:

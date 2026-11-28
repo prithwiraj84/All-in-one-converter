@@ -1,30 +1,38 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SITE } from "@/lib/site-config";
+import { getSiteSettings } from "@/lib/site-settings";
 import { LegalPage, H2, P, UL } from "@/components/legal/legal-page";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description: `How ${SITE.name} collects, uses, processes and protects your information and files.`,
-  alternates: { canonical: "/privacy" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getSiteSettings();
+  return {
+    title: "Privacy Policy",
+    description: `How ${site.site_name} collects, uses, processes and protects your information and files.`,
+    alternates: { canonical: "/privacy" },
+  };
+}
 
-const UPDATED = "June 17, 2026";
+const UPDATED = "November 28, 2026";
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const site = await getSiteSettings();
+  const name = site.site_name;
+  const email = site.contact_email;
   return (
     <LegalPage
       title="Privacy Policy"
       updated={UPDATED}
-      intro={`This Privacy Policy explains how ${SITE.name} ("we", "us", "our") collects, uses, shares and protects information when you use ${SITE.url} and our file tools (the "Service"). By using the Service you agree to this policy.`}
+      intro={`This Privacy Policy explains how ${name} ("we", "us", "our") collects, uses, shares and protects information when you use ${SITE.url}, its installable app and our file tools (the "Service"). By using the Service you agree to this policy.`}
     >
       <H2>1. Information we collect</H2>
       <P>We collect only what we need to run the Service:</P>
       <UL>
         <li>
           <strong>Account information.</strong> If you create an account, we store your email address and, where you sign
-          in with Google or GitHub, your name and profile photo as provided by that login. Authentication is handled by
-          Supabase.
+          in with Google or GitHub, your name and profile photo as provided by that login. If you ask us to set up an
+          account for you, we store the email address (and name, if given) you provide and send you an invitation to
+          choose your own password. Authentication is handled by Supabase.
         </li>
         <li>
           <strong>Files you upload.</strong> Files you submit for server-side processing are stored temporarily only to
@@ -36,11 +44,13 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Payment information.</strong> Paid plans are processed by Razorpay. We do <strong>not</strong> receive or
-          store your card details; we only record your plan and its expiry.
+          store your card, UPI or bank details. We record the Razorpay payment and order IDs, the amount, the plan bought,
+          the date, and when your plan expires.
         </li>
         <li>
-          <strong>Technical data &amp; cookies.</strong> Standard log data (IP address, browser type) for security and
-          rate-limiting, and cookies needed for sign-in, plus optional analytics/advertising cookies (see below).
+          <strong>Technical data, cookies &amp; device storage.</strong> Standard log data (IP address, browser type) for
+          security and rate-limiting, cookies needed for sign-in, a few small preferences saved on your device, plus
+          optional analytics/advertising cookies (see section 6).
         </li>
       </UL>
 
@@ -72,83 +82,119 @@ export default function PrivacyPage() {
         <li>You can try many tools without an account; a free sign-in is only needed to download your results.</li>
         <li>
           We never sell your files, and we only share them with the specific providers needed to run the tool you chose
-          (e.g. the AI providers in section 3) — never for advertising.
+          (e.g. the AI providers in section 4) — never for advertising.
         </li>
         <li>Your files belong to you — we claim no rights over anything you convert.</li>
       </UL>
 
-      <H2>3. AI-powered tools</H2>
+      <H2>3. What our team can see</H2>
+      <P>
+        A small number of authorized administrators can use a protected admin panel to run the Service. It shows only:
+      </P>
+      <UL>
+        <li>account details — email address, name, plan and sign-up date;</li>
+        <li>activity details — the tools used, file names, sizes, dates and whether a task succeeded;</li>
+        <li>payment records (as described in section 1) and team and API-key settings.</li>
+      </UL>
+      <P>
+        Administrators use this only to give support, manage plans and payments, keep the Service secure and prevent abuse.
+        They <strong>cannot</strong> open, view or download the contents of your files — the admin panel has no access to
+        them. Administrators can correct account details, change plans, revoke API keys, remove records, and delete accounts
+        when you ask or when these rules or our Terms are broken. Admin actions are logged.
+      </P>
+
+      <H2>4. AI-powered tools</H2>
       <P>
         Some AI tools send your content to third-party providers solely to perform the task you requested: image captioning
         and higher-quality translation use Google’s Gemini API; text-to-speech uses Microsoft’s neural voice service;
         speech-to-text runs on our own servers. Content sent to these providers is used only to return your result.
       </P>
 
-      <H2>4. How we use your information</H2>
+      <H2>5. How we use your information</H2>
       <UL>
         <li>To provide, operate and improve the Service and your conversions.</li>
         <li>To enforce plan limits, quotas and security (rate-limiting, abuse prevention).</li>
-        <li>To process payments and manage your subscription.</li>
-        <li>To communicate important service or account notices.</li>
+        <li>To process payments, manage your subscription and keep legally required financial records.</li>
+        <li>To answer your support requests.</li>
+        <li>To communicate important service or account notices, including site-wide announcements.</li>
       </UL>
 
-      <H2>5. Cookies &amp; advertising</H2>
+      <H2>6. Cookies, device storage &amp; advertising</H2>
       <P>
-        We use essential cookies for authentication. We do not track you across other websites ourselves. We may use
-        analytics and, on the Free plan, third-party advertising
-        (such as Google AdSense). Advertising partners may use cookies to show relevant ads and measure performance. Paid
-        (Pro/Business) users are not shown ads. Where required (e.g. in the EEA/UK), we ask for your consent before setting
-        non-essential cookies, and you can withdraw it at any time through the cookie settings.
+        We use essential cookies for authentication. We also save a few small preferences in your browser’s storage — for
+        example, your cookie choice, or that you closed an announcement banner — so we don’t ask again. These are not used
+        to track you.
+      </P>
+      <P>
+        <strong>Installable app.</strong> You can install {name} as an app on your phone, tablet or computer. It is the same
+        website, covered by this policy. To show a friendly message when you’re offline, your browser keeps one small offline
+        page on your device; it contains no personal data, and removing the app or clearing site data deletes it.
+      </P>
+      <P>
+        We do not track you across other websites ourselves. We may use analytics and, on the Free plan, third-party
+        advertising (such as Google AdSense). Advertising partners may use cookies to show relevant ads and measure
+        performance. Paid (Pro/Business) users are not shown ads. Where required (e.g. in the EEA/UK), we ask for your
+        consent before setting non-essential cookies, and you can withdraw it at any time through the cookie settings.
       </P>
 
-      <H2>6. Third-party services we rely on</H2>
+      <H2>7. Third-party services we rely on</H2>
       <UL>
-        <li><strong>Supabase</strong> — authentication and database.</li>
+        <li><strong>Supabase</strong> — authentication, database, account emails (sign-up, invitations, password reset) and file storage.</li>
         <li><strong>Hugging Face</strong> — backend hosting and file processing.</li>
         <li><strong>Vercel</strong> — frontend hosting.</li>
         <li><strong>Razorpay</strong> — payment processing.</li>
+        <li><strong>Email delivery</strong> (Resend or our own mail server) — welcome and purchase-receipt emails, team invitations and plan-expiry reminders.</li>
         <li><strong>Google</strong> — sign-in, the Gemini AI API, and (Free plan) advertising.</li>
         <li><strong>Microsoft</strong> — text-to-speech voices.</li>
       </UL>
       <P>Each provider processes data under its own privacy policy.</P>
 
-      <H2>7. Sharing your information</H2>
+      <H2>8. Sharing your information</H2>
       <P>
         We do not sell your personal information. We share data only with the service providers above to operate the
         Service, or where required by law.
       </P>
 
-      <H2>8. Data retention</H2>
+      <H2>9. Data retention</H2>
+      <UL>
+        <li>Uploaded files and their results are deleted automatically within the windows in section 2.</li>
+        <li>
+          Account details, conversion history, teams and API keys are kept while your account is active and are deleted
+          when your account is deleted.
+        </li>
+        <li>
+          Payment records (section 1 — never card details) are kept for as long as tax and accounting law requires, even
+          after your account is deleted. They are then no longer linked to an account.
+        </li>
+        <li>Server and security logs are kept only as long as needed for security and troubleshooting.</li>
+      </UL>
+
+      <H2>10. Your rights</H2>
       <P>
-        Uploaded files and their results are deleted automatically per the windows above. Account and conversion-history
-        records are kept while your account is active; delete your account to remove them.
+        You can access and download your recent files from your dashboard, delete individual files, and ask us to correct
+        your details or delete your account and its data by emailing us. We will act on your request promptly. Depending
+        on your location, you may have rights to access, correct, delete or port your personal data (e.g. under the GDPR or
+        India’s Digital Personal Data Protection Act, 2023).
       </P>
 
-      <H2>9. Your rights</H2>
-      <P>
-        You can access and download your recent files from your dashboard, delete individual files, and request deletion of
-        your account and associated data by contacting us. Depending on your location, you may have rights to access,
-        correct, delete or port your personal data (e.g. under the GDPR or applicable Indian law).
-      </P>
-
-      <H2>10. Security</H2>
+      <H2>11. Security</H2>
       <P>
         Files are transferred over encrypted (TLS) connections and stored in isolated, automatically-purged locations.
-        Access to user data is restricted. No method of transmission or storage is 100% secure, but we take reasonable
-        measures to protect your information.
+        Access to user data is restricted to specifically authorized administrator accounts, and their actions are logged.
+        No method of transmission or storage is 100% secure, but we take reasonable measures to protect your information.
       </P>
 
-      <H2>11. Children</H2>
+      <H2>12. Children</H2>
       <P>The Service is not directed to children under 13 (or the minimum age in your country), and we do not knowingly collect their data.</P>
 
-      <H2>12. Changes to this policy</H2>
+      <H2>13. Changes to this policy</H2>
       <P>We may update this policy from time to time. Material changes will be reflected by the “Last updated” date above.</P>
 
-      <H2>13. Contact</H2>
+      <H2>14. Contact</H2>
       <P>
         Questions or requests? Email us at{" "}
-        <Link href={`mailto:${SITE.email}`} className="text-primary underline-offset-2 hover:underline">
-          {SITE.email}
+        <Link href={`mailto:${email}`} className="text-primary underline-offset-2 hover:underline">
+          {email}
         </Link>
         . See also our{" "}
         <Link href="/terms" className="text-primary underline-offset-2 hover:underline">

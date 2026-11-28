@@ -94,7 +94,7 @@ create unique index if not exists subscriptions_user_id_idx on public.subscripti
 create table if not exists public.payments (
   id          text primary key,              -- Razorpay payment id (pay_…)
   order_id    text not null,
-  user_id     uuid not null references auth.users (id) on delete cascade,
+  user_id     uuid references auth.users (id) on delete set null,  -- kept if the account is deleted
   plan        subscription_plan not null,
   amount      integer not null,              -- smallest currency unit (paise)
   currency    text not null,
@@ -183,6 +183,13 @@ create policy "subscriptions_select_own" on public.subscriptions for select usin
 
 -- payments (read-only to the user; writes happen via service role)
 alter table public.payments enable row level security;
+-- Payments are financial records that tax/accounting law requires keeping, so
+-- deleting a user (e.g. from the Admin Panel) keeps them, unlinked from the
+-- deleted account, instead of cascading. Safe to re-run.
+alter table public.payments alter column user_id drop not null;
+alter table public.payments drop constraint if exists payments_user_id_fkey;
+alter table public.payments add constraint payments_user_id_fkey
+  foreign key (user_id) references auth.users (id) on delete set null;
 drop policy if exists "payments_select_own" on public.payments;
 create policy "payments_select_own" on public.payments for select using (auth.uid() = user_id);
 
@@ -302,3 +309,24 @@ create policy "user_files_rw" on storage.objects
   with check (
     bucket_id = 'user-files' and auth.uid()::text = (storage.foldername(name))[1]
   );
+
+-- ── Site settings (Admin Panel → Site settings) ────────────────────────────
+-- One row (id = 1) holding the website name, colors, icon and announcement
+-- banner. The data is public — it is shown on every page — so anyone may read
+-- it; only the backend (server key) can change it.
+create table if not exists public.site_settings (
+  id          int primary key,
+  data        jsonb not null default '{}'::jsonb,
+  updated_at  timestamptz not null default now()
+);
+alter table public.site_settings enable row level security;
+
+drop policy if exists "site_settings_public_read" on public.site_settings;
+create policy "site_settings_public_read" on public.site_settings for select using (true);
+grant select on public.site_settings to anon, authenticated;
+
+-- Public bucket for the custom site icon (favicon / app icons). The backend
+-- uploads with the server key; files are readable by anyone via their URL.
+insert into storage.buckets (id, name, public)
+values ('site-assets', 'site-assets', true)
+on conflict (id) do update set public = true;

@@ -1,17 +1,26 @@
 import Link from "next/link";
 import { Github, Twitter } from "lucide-react";
-import { SITE, SOCIAL, FOOTER_SECTIONS } from "@/lib/site-config";
+import { SOCIAL, FOOTER_SECTIONS } from "@/lib/site-config";
+import { getSiteSettings } from "@/lib/site-settings";
 import { Logo } from "@/components/shared/logo";
 import { Container } from "@/components/shared/container";
+import { InstallAppButton } from "@/components/pwa/install-app-button";
 
-export function Footer() {
+export async function Footer() {
+  const site = await getSiteSettings();
+  const sections = FOOTER_SECTIONS.map((section) => ({
+    ...section,
+    links: section.links.map((link) =>
+      link.href.startsWith("mailto:") ? { ...link, href: `mailto:${site.contact_email}` } : link,
+    ),
+  }));
   return (
     <footer className="border-t border-border bg-surface">
       <Container size="wide" className="py-16">
         <div className="grid gap-12 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
           <div className="space-y-4">
             <Logo />
-            <p className="max-w-xs text-sm text-muted-foreground">{SITE.tagline}</p>
+            <p className="max-w-xs text-sm text-muted-foreground">{site.tagline}</p>
             <div className="flex gap-2">
               {[
                 { icon: Twitter, href: SOCIAL.twitter, label: "Twitter" },
@@ -22,7 +31,7 @@ export function Footer() {
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`${SITE.name} on ${label}`}
+                  aria-label={`${site.site_name} on ${label}`}
                   className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
                 >
                   <Icon className="h-4 w-4" />
@@ -31,7 +40,7 @@ export function Footer() {
             </div>
           </div>
 
-          {FOOTER_SECTIONS.map((section) => (
+          {sections.map((section) => (
             <div key={section.title}>
               {/* Not a heading — navigation labels (keeps the page's heading count lean). */}
               <p className="text-sm font-semibold text-foreground">{section.title}</p>
@@ -53,8 +62,9 @@ export function Footer() {
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-border pt-8 sm:flex-row">
           <p className="text-sm text-muted-foreground">
-            © {new Date().getFullYear()} {SITE.name}. All rights reserved.
+            © {new Date().getFullYear()} {site.site_name}. All rights reserved.
           </p>
+          <InstallAppButton />
         </div>
       </Container>
     </footer>

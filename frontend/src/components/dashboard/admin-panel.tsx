@@ -17,7 +17,11 @@ import {
   Cpu,
   MemoryStick,
   HardDrive,
-  Crown,
+  FolderOpen,
+  UsersRound,
+  KeyRound,
+  CreditCard,
+  Palette,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { API_BASE } from "@/lib/api";
@@ -25,14 +29,14 @@ import { cn, formatBytes } from "@/lib/utils";
 import {
   AdminError,
   adminFetch,
-  setUserPlan,
-  type AdminUser,
   type LogEntry,
   type ObservabilityResp,
   type OverviewResp,
-  type PlanName,
   type ToolUse,
 } from "@/lib/admin-api";
+import { UsersSection } from "./admin/users-section";
+import { ApiKeysSection, FilesSection, PaymentsSection, TeamsSection } from "./admin/data-sections";
+import { SiteSection } from "./admin/site-section";
 
 function fmtNum(n: number | null | undefined): string {
   return n == null ? "—" : n.toLocaleString();
@@ -47,11 +51,6 @@ function fmtUptime(s?: number): string {
 function fmtTime(ts: number): string {
   return new Date(ts * 1000).toLocaleTimeString();
 }
-function fmtDate(s?: string | null): string {
-  if (!s) return "—";
-  return new Date(s).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
-}
-
 /* ── primitives ─────────────────────────────────────────────── */
 function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
   return (
@@ -132,147 +131,6 @@ function Overview({ data }: { data: OverviewResp }) {
           ))}
         </div>
       </Card>
-    </div>
-  );
-}
-
-function PlanBadge({ plan }: { plan: string }) {
-  if (plan === "free") return <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">Free</span>;
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-brand-gradient px-2 py-0.5 text-xs font-semibold capitalize text-white">
-      <Crown className="h-3 w-3" /> {plan}
-    </span>
-  );
-}
-
-const PLAN_DURATIONS = [
-  { days: 30, label: "1 month" },
-  { days: 365, label: "1 year" },
-] as const;
-
-/** Per-row plan switcher — admin sets a user to free / pro / business, and for
- * paid plans chooses the validity window (1 month or 1 year). Apply commits it
- * (also lets you re-grant/extend a paid plan with a fresh duration). */
-function PlanControl({
-  user,
-  onChanged,
-}: {
-  user: AdminUser;
-  onChanged: () => void | Promise<void>;
-}) {
-  const [plan, setPlan] = React.useState<PlanName>(user.plan as PlanName);
-  const [days, setDays] = React.useState<number>(user.plan === "pro" ? 30 : 365);
-  const [busy, setBusy] = React.useState(false);
-  const [err, setErr] = React.useState<string | null>(null);
-
-  const paid = plan !== "free";
-  // Enable Apply when switching plans, or to re-grant/extend a paid plan.
-  const canApply = plan !== user.plan || paid;
-
-  function pickPlan(p: PlanName) {
-    setPlan(p);
-    if (p === "pro") setDays(30);
-    else if (p === "business") setDays(365);
-  }
-
-  async function apply() {
-    if (busy || !canApply) return;
-    const human = PLAN_DURATIONS.find((d) => d.days === days)?.label ?? `${days} days`;
-    const desc = plan === "free" ? "downgrade to Free" : `set ${plan.toUpperCase()} for ${human}`;
-    if (!window.confirm(`${desc} for ${user.email}?`)) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      await setUserPlan(user.id, plan, paid ? days : undefined);
-      await onChanged();
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const selectCls =
-    "rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 outline-none focus:border-slate-900 disabled:opacity-50";
-
-  return (
-    <div className="flex items-center gap-1.5">
-      <select value={plan} disabled={busy} onChange={(e) => pickPlan(e.target.value as PlanName)} className={selectCls}>
-        <option value="free">Free</option>
-        <option value="pro">Pro</option>
-        <option value="business">Business</option>
-      </select>
-      {paid && (
-        <select value={days} disabled={busy} onChange={(e) => setDays(Number(e.target.value))} className={selectCls}>
-          {PLAN_DURATIONS.map((d) => (
-            <option key={d.days} value={d.days}>
-              {d.label}
-            </option>
-          ))}
-        </select>
-      )}
-      <Button
-        size="sm"
-        variant="outline"
-        className="h-7 px-2.5 text-xs"
-        disabled={busy || !canApply}
-        onClick={apply}
-      >
-        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Apply"}
-      </Button>
-      {err && (
-        <span title={err} className="cursor-help text-xs font-semibold text-red-500">
-          failed
-        </span>
-      )}
-    </div>
-  );
-}
-
-function UsersTable({
-  users,
-  onChanged,
-}: {
-  users: AdminUser[];
-  onChanged: () => void | Promise<void>;
-}) {
-  return (
-    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-          <tr>
-            <th className="px-4 py-3">User</th>
-            <th className="px-4 py-3">Plan</th>
-            <th className="px-4 py-3">Manage plan</th>
-            <th className="px-4 py-3 text-right">Conversions</th>
-            <th className="px-4 py-3">Last active</th>
-            <th className="px-4 py-3">Joined</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {users.map((u) => (
-            <tr key={u.id} className="hover:bg-slate-50">
-              <td className="px-4 py-3">
-                <p className="font-medium text-slate-900">{u.email}</p>
-                {u.name && <p className="text-xs text-slate-400">{u.name}</p>}
-              </td>
-              <td className="px-4 py-3">
-                <PlanBadge plan={u.plan} />
-                {u.plan !== "free" && u.pro_until && (
-                  <p className="mt-1 text-[11px] text-slate-400">until {fmtDate(u.pro_until)}</p>
-                )}
-              </td>
-              <td className="px-4 py-3"><PlanControl user={u} onChanged={onChanged} /></td>
-              <td className="px-4 py-3 text-right font-medium">{fmtNum(u.conversions)}</td>
-              <td className="px-4 py-3 text-slate-500">{fmtDate(u.last_active)}</td>
-              <td className="px-4 py-3 text-slate-500">{fmtDate(u.created_at)}</td>
-            </tr>
-          ))}
-          {users.length === 0 && (
-            <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-400">No users yet.</td></tr>
-          )}
-        </tbody>
-      </table>
     </div>
   );
 }
@@ -668,8 +526,13 @@ function KV({ k, v }: { k: string; v: string }) {
 /* ── shell ──────────────────────────────────────────────────── */
 const TABS = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
+  { key: "site", label: "Site & app", icon: Palette },
   { key: "users", label: "Users", icon: Users },
-  { key: "tools", label: "Tools", icon: Wrench },
+  { key: "files", label: "Files", icon: FolderOpen },
+  { key: "teams", label: "Teams", icon: UsersRound },
+  { key: "keys", label: "API keys", icon: KeyRound },
+  { key: "payments", label: "Payments", icon: CreditCard },
+  { key: "tools", label: "Tool usage", icon: Wrench },
   { key: "system", label: "System", icon: Server },
   { key: "observability", label: "Observability", icon: Activity },
   { key: "logs", label: "Logs", icon: ScrollText },
@@ -704,22 +567,21 @@ function AccessNotice({ error }: { error: AdminError }) {
 export function AdminPanel() {
   const [tab, setTab] = React.useState<TabKey>("overview");
   const [overview, setOverview] = React.useState<OverviewResp | null>(null);
-  const [users, setUsers] = React.useState<AdminUser[] | null>(null);
   const [tools, setTools] = React.useState<ToolUse[] | null>(null);
   const [err, setErr] = React.useState<Error | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
+  // Bumped by Refresh so the data sections reload their own lists too.
+  const [refreshKey, setRefreshKey] = React.useState(0);
 
   const refresh = React.useCallback(async () => {
     setRefreshing(true);
     setErr(null);
     try {
-      const [o, u, t] = await Promise.all([
+      const [o, t] = await Promise.all([
         adminFetch<OverviewResp>("/overview"),
-        adminFetch<{ users: AdminUser[] }>("/users"),
         adminFetch<{ tools: ToolUse[] }>("/tools"),
       ]);
       setOverview(o);
-      setUsers(u.users);
       setTools(t.tools);
     } catch (e) {
       setErr(e as Error);
@@ -745,11 +607,18 @@ export function AdminPanel() {
             Admin Panel
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Users, plans, usage and system health — visible only to admin accounts.
+            Manage your website, users, files and payments — visible only to admin accounts.
           </p>
         </div>
         {!accessError && (
-          <Button variant="outline" size="sm" onClick={refresh} disabled={refreshing} className="self-start sm:self-auto">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setRefreshKey((k) => k + 1);
+              refresh();
+            }}
+            disabled={refreshing} className="self-start sm:self-auto">
             <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} /> Refresh
           </Button>
         )}
@@ -761,7 +630,7 @@ export function AdminPanel() {
         <>
           <nav
             aria-label="Admin sections"
-            className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
           >
             {TABS.map((t) => (
               <button
@@ -792,7 +661,12 @@ export function AdminPanel() {
           ) : (
             <>
               {tab === "overview" && <Overview data={overview} />}
-              {tab === "users" && <UsersTable users={users ?? []} onChanged={refresh} />}
+              {tab === "site" && <SiteSection refreshKey={refreshKey} />}
+              {tab === "users" && <UsersSection refreshKey={refreshKey} />}
+              {tab === "files" && <FilesSection refreshKey={refreshKey} />}
+              {tab === "teams" && <TeamsSection refreshKey={refreshKey} />}
+              {tab === "keys" && <ApiKeysSection refreshKey={refreshKey} />}
+              {tab === "payments" && <PaymentsSection refreshKey={refreshKey} />}
               {tab === "tools" && <ToolsList tools={tools ?? []} />}
               {tab === "system" && <SystemSection data={overview} />}
               {tab === "observability" && <ObservabilitySection />}

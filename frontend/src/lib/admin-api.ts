@@ -1,5 +1,6 @@
 import { API_BASE } from "./api";
 import { sessionToken } from "./business-api";
+import type { SiteSettings } from "./site-settings-shared";
 
 export interface SystemStats {
   available: boolean;
@@ -99,6 +100,28 @@ export class AdminError extends Error {
   }
 }
 
+/** Turns a FastAPI error body into one readable sentence. */
+async function errorMessage(res: Response): Promise<string | null> {
+  try {
+    const body = await res.json();
+    const d = body?.detail;
+    if (typeof d === "string") return d;
+    if (Array.isArray(d) && d.length) {
+      const first = d[0];
+      const field = Array.isArray(first?.loc) ? first.loc[first.loc.length - 1] : null;
+      const msg = String(first?.msg ?? "Invalid value").replace(/^Value error, /, "");
+      return field && !/^(body|query|path)$/.test(String(field)) ? `${humanField(String(field))}: ${msg}` : msg;
+    }
+  } catch {
+    /* not JSON */
+  }
+  return null;
+}
+
+function humanField(f: string): string {
+  return f.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+}
+
 /** Admin API call, authenticated with the signed-in user's session. The backend
  *  only allows users whose email is listed in ADMIN_EMAILS. */
 export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
@@ -111,26 +134,168 @@ export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
+  if (res.ok) return res.json() as Promise<T>;
+  const detail = await errorMessage(res);
   if (res.status === 401) throw new AdminError("Your session has expired — please sign in again.", 401);
-  if (res.status === 403) throw new AdminError("This account doesn't have admin access.", 403);
-  if (res.status === 404) {
+  // A bare "Not found" is the disabled panel; anything else is a missing record.
+  if (res.status === 404 && (!detail || detail === "Not found")) {
     throw new AdminError("The admin panel is turned off. Set ADMIN_EMAILS on the backend to enable it.", 404);
   }
-  if (!res.ok) throw new AdminError(`Request failed (${res.status}).`, res.status);
-  return res.json() as Promise<T>;
+  if (res.status === 403) throw new AdminError(detail || "This account doesn't have admin access.", 403);
+  throw new AdminError(detail || `Request failed (${res.status}).`, res.status);
+}
+
+function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return adminFetch<T>(path, {
+    method,
+    ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  });
+}
+
+function query(params: Record<string, string | number | null | undefined>): string {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined && v !== "") qs.set(k, String(v));
+  const out = qs.toString();
+  return out ? `?${out}` : "";
 }
 
 export type PlanName = "free" | "pro" | "business";
 
-/** Admin override of a user's plan. Paid plans get a `days`-long grant (default 365). */
-export async function setUserPlan(
-  userId: string,
-  plan: PlanName,
-  days?: number,
-): Promise<{ ok: boolean; user_id: string; plan: string; pro_until: string | null }> {
-  return adminFetch("/set-plan", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ user_id: userId, plan, days }),
-  });
+/* ── records ──────────────────────────────────────────────────── */
+export interface FileRow {
+  id: string;
+  user_id: string;
+  user_email: string | null;
+  filename: string;
+  size: number;
+  type: string | null;
+  tool?: string | null;
+  status: string;
+  created_at: string;
+  expires_at: string | null;
+}
+
+export interface ConversionRow {
+  id: string;
+  user_id: string;
+  user_email?: string | null;
+  tool: string;
+  source_file: string | null;
+  output_file?: string | null;
+  status: string;
+  error?: string | null;
+  created_at: string;
+}
+
+export interface PaymentRow {
+  id: string;
+  order_id: string;
+  /** null once the customer's account was deleted (records are kept for tax law). */
+  user_id: string | null;
+  user_email?: string | null;
+  plan: string;
+  amount: number;
+  currency: string;
+  created_at: string;
+}
+
+export interface TeamMemberRow {
+  id: string;
+  team_id: string;
+  email: string;
+  role: string;
+  status: string;
+  created_at: string;
+}
+
+export interface TeamRow {
+  id: string;
+  name: string;
+  owner_id: string;
+  owner_email: string | null;
+  created_at: string;
+  members: TeamMemberRow[];
+}
+
+export interface ApiKeyRow {
+  id: string;
+  user_id: string;
+  user_email: string | null;
+  name: string;
+  key_prefix: string;
+  last_used_at: string | null;
+  revoked: boolean;
+  created_at: string;
+}
+
+export interface UserDetail {
+  profile: AdminUser & { avatar_url?: string | null; updated_at?: string };
+  conversions: ConversionRow[];
+  files: FileRow[];
+  payments: PaymentRow[];
+}
+
+export interface NewUser {
+  email: string;
+  name?: string;
+  password?: string;
+  plan: PlanName;
+  days?: number;
+}
+
+export interface UserChanges {
+  name?: string;
+  email?: string;
+  plan?: PlanName;
+  days?: number;
+}
+
+/* ── calls ────────────────────────────────────────────────────── */
+export const adminApi = {
+  users: (q?: string, plan?: string) => adminFetch<{ users: AdminUser[] }>(`/users${query({ q, plan })}`),
+  user: (id: string) => adminFetch<UserDetail>(`/users/${id}`),
+  createUser: (body: NewUser) => send<{ id: string; email: string; invited: boolean }>("POST", "/users", body),
+  updateUser: (id: string, body: UserChanges) => send<AdminUser>("PATCH", `/users/${id}`, body),
+  deleteUser: (id: string) => send<{ ok: true }>("DELETE", `/users/${id}`),
+
+  files: (q?: string) => adminFetch<{ files: FileRow[] }>(`/files${query({ q })}`),
+  deleteFile: (id: string) => send<{ ok: true }>("DELETE", `/files/${id}`),
+  deleteExpiredFiles: () => send<{ deleted: number }>("DELETE", "/files/expired"),
+  conversions: (q?: string) => adminFetch<{ conversions: ConversionRow[] }>(`/conversions${query({ q })}`),
+  deleteConversion: (id: string) => send<{ ok: true }>("DELETE", `/conversions/${id}`),
+
+  teams: () => adminFetch<{ teams: TeamRow[] }>("/teams"),
+  renameTeam: (id: string, name: string) => send<{ ok: true }>("PATCH", `/teams/${id}`, { name }),
+  deleteTeam: (id: string) => send<{ ok: true }>("DELETE", `/teams/${id}`),
+  removeMember: (teamId: string, memberId: string) =>
+    send<{ ok: true }>("DELETE", `/teams/${teamId}/members/${memberId}`),
+
+  apiKeys: (q?: string) => adminFetch<{ keys: ApiKeyRow[] }>(`/api-keys${query({ q })}`),
+  revokeKey: (id: string) => send<{ ok: true }>("POST", `/api-keys/${id}/revoke`),
+  deleteKey: (id: string) => send<{ ok: true }>("DELETE", `/api-keys/${id}`),
+
+  payments: () => adminFetch<{ payments: PaymentRow[]; totals: Record<string, number> }>("/payments"),
+
+  site: () => adminFetch<SiteSettings>("/site"),
+  saveSite: (body: Omit<SiteSettings, "icon" | "updated_at">) => send<SiteSettings>("PUT", "/site", body),
+  uploadIcon: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return adminFetch<SiteSettings>("/site/icon", { method: "POST", body: form });
+  },
+  resetIcon: () => send<SiteSettings>("DELETE", "/site/icon"),
+};
+
+/** Ask the website to show freshly saved settings now (instead of within 5 min). */
+export async function refreshLiveSite(): Promise<boolean> {
+  try {
+    const token = await sessionToken();
+    const res = await fetch("/api/site-settings/revalidate", {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }

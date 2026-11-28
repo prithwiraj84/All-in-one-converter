@@ -161,6 +161,24 @@ A failed run means a service was unreachable, and GitHub emails you. Extra safet
 If Supabase has *already* paused, restore it once from the Supabase dashboard — pings can't unpause
 it. Only paid tiers (Supabase Pro, upgraded HF hardware) guarantee no idling at all.
 
+### 3.6 Admin Panel: site settings, custom icon & installable app
+Sign in with an email listed in the backend's `ADMIN_EMAILS` → **Dashboard → Admin Panel**.
+
+1. **Schema (once):** re-run [`supabase/schema.sql`](./supabase/schema.sql). It creates the
+   `site_settings` table (public, read-only to visitors), the public `site-assets` storage bucket
+   for the icon, and keeps payment records when an account is deleted (tax law requires them).
+2. **Site & app tab:** upload one square image (≥ 512 × 512 px) and the backend generates the
+   favicon, iPhone icon and installable-app icons. Edit the site name, short name, tagline,
+   description, contact email, app colors and the announcement banner. Saving updates the live
+   site immediately; otherwise pages refresh the settings every 5 minutes.
+3. **Installable app (PWA):** nothing to configure. The site ships a web-app manifest and a small
+   service worker (`/sw.js` — network-first, with only an offline page cached). An **Install app**
+   button appears in the footer and phone menu on supported browsers (Chrome, Edge, Samsung
+   Internet; Safari on iPhone/iPad shows "Add to Home Screen" steps).
+4. **Data tabs:** Users (add/invite, view, edit, change plan, delete), Files & conversion history,
+   Teams, API keys and Payments (read-only). Admins never see download links or file contents,
+   as promised in the Privacy Policy, and every admin action is written to the admin log.
+
 ---
 
 ## 4. Alternative: Render (backend)

@@ -1,33 +1,50 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SITE } from "@/lib/site-config";
+import { getSiteSettings } from "@/lib/site-settings";
 import { LegalPage, H2, P, UL } from "@/components/legal/legal-page";
 
-export const metadata: Metadata = {
-  title: "Terms of Service",
-  description: `The terms and conditions for using ${SITE.name}.`,
-  alternates: { canonical: "/terms" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getSiteSettings();
+  return {
+    title: "Terms of Service",
+    description: `The terms and conditions for using ${site.site_name}.`,
+    alternates: { canonical: "/terms" },
+  };
+}
 
-const UPDATED = "June 17, 2026";
+const UPDATED = "November 28, 2026";
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const site = await getSiteSettings();
+  const name = site.site_name;
+  const email = site.contact_email;
   return (
     <LegalPage
       title="Terms of Service"
       updated={UPDATED}
-      intro={`These Terms of Service ("Terms") govern your use of ${SITE.name} at ${SITE.url} (the "Service"). By accessing or using the Service, you agree to these Terms. If you do not agree, do not use the Service.`}
+      intro={`These Terms of Service ("Terms") govern your use of ${name} at ${SITE.url}, including its installable app (the "Service"). By accessing or using the Service, you agree to these Terms. If you do not agree, do not use the Service.`}
     >
       <H2>1. The Service</H2>
       <P>
-        {SITE.name} provides online tools to convert, compress, edit and process files (PDF, images, audio, video,
+        {name} provides online tools to convert, compress, edit and process files (PDF, images, audio, video,
         documents and more), including AI-assisted tools. We may add, change or remove features at any time.
+      </P>
+      <P>
+        You can also install the Service as an app on supported phones, tablets and computers. The installed app is the
+        same Service and these Terms apply to it. The Service may show announcements and link to third-party websites,
+        which we do not control and are not responsible for.
       </P>
 
       <H2>2. Eligibility &amp; accounts</H2>
       <P>
         You must be at least 13 years old (or the minimum age in your country) to use the Service. Some features require an
         account; you are responsible for keeping your credentials secure and for all activity under your account.
+      </P>
+      <P>
+        If you ask us to, we can set up an account for you and email you an invitation; by signing in you accept these
+        Terms. To give support and keep the Service safe, our administrators may correct account details, change or
+        grant plans, revoke API keys, and suspend or delete accounts as described in these Terms and our Privacy Policy.
       </P>
 
       <H2>3. Acceptable use</H2>
@@ -64,6 +81,14 @@ export default function TermsPage() {
           <strong>Refunds.</strong> Because the Service is delivered immediately, payments are generally non-refundable
           except where required by law or in case of a clear billing error. Contact us if you believe you were charged in
           error.
+        </li>
+        <li>
+          We may grant complimentary or extended plans at our discretion (for example, for support or promotions). These
+          have no cash value and end on the date shown in your dashboard.
+        </li>
+        <li>
+          We keep records of payments (never card details) as required by tax and accounting law, including after an
+          account is deleted.
         </li>
         <li>Prices and plan features may change; changes apply to future purchases.</li>
       </UL>
@@ -105,9 +130,10 @@ export default function TermsPage() {
 
       <H2>11. Termination</H2>
       <P>
-        You may stop using the Service at any time. We may suspend or terminate your access if you violate these Terms or to
-        protect the Service. Sections that by their nature should survive termination (e.g. ownership, disclaimers,
-        liability) will survive.
+        You may stop using the Service at any time and ask us to delete your account. We may suspend or terminate your
+        access, or delete your account, if you violate these Terms or to protect the Service. When an account is deleted,
+        its data is removed as described in our Privacy Policy (payment records are kept where the law requires). Sections
+        that by their nature should survive termination (e.g. ownership, disclaimers, liability) will survive.
       </P>
 
       <H2>12. Governing law</H2>
@@ -119,8 +145,8 @@ export default function TermsPage() {
       <H2>14. Contact</H2>
       <P>
         Questions about these Terms? Email{" "}
-        <Link href={`mailto:${SITE.email}`} className="text-primary underline-offset-2 hover:underline">
-          {SITE.email}
+        <Link href={`mailto:${email}`} className="text-primary underline-offset-2 hover:underline">
+          {email}
         </Link>
         . See also our{" "}
         <Link href="/privacy" className="text-primary underline-offset-2 hover:underline">
