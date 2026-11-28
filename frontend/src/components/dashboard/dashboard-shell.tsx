@@ -16,6 +16,7 @@ import {
   X,
   KeyRound,
   Users,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 import { Logo } from "@/components/shared/logo";
@@ -50,9 +51,12 @@ const BUSINESS_NAV: NavItem[] = [
   { label: "Team", href: "/dashboard?tab=team", icon: Users },
 ];
 
-function navItemsFor(plan: string): NavItem[] {
-  if (plan !== "business") return NAV_ITEMS;
-  return [...NAV_ITEMS.slice(0, 3), ...BUSINESS_NAV, ...NAV_ITEMS.slice(3)];
+// Shown right below Settings for admin accounts (emails in the backend ADMIN_EMAILS).
+const ADMIN_NAV: NavItem = { label: "Admin Panel", href: "/dashboard?tab=admin", icon: ShieldCheck };
+
+function navItemsFor(plan: string, admin: boolean): NavItem[] {
+  const items = plan === "business" ? [...NAV_ITEMS.slice(0, 3), ...BUSINESS_NAV, ...NAV_ITEMS.slice(3)] : NAV_ITEMS;
+  return admin ? [...items, ADMIN_NAV] : items;
 }
 
 interface DashboardUser {
@@ -230,8 +234,8 @@ export function DashboardShell({ children, user }: DashboardShellProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const isActive = useIsActive();
   const initials = getInitials(user);
-  const { plan } = useSubscription();
-  const navItems = navItemsFor(plan);
+  const { plan, admin } = useSubscription();
+  const navItems = navItemsFor(plan, admin);
 
   const userAvatar = (
     <div className="flex items-center gap-2">

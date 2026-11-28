@@ -10,6 +10,7 @@ import { DashboardAutoRefresh } from "@/components/dashboard/dashboard-actions";
 import { ExpiryBanner } from "@/components/dashboard/expiry-banner";
 import { ApiKeysView } from "@/components/dashboard/api-keys-view";
 import { TeamView } from "@/components/dashboard/team-view";
+import { AdminPanel } from "@/components/dashboard/admin-panel";
 import { subscriptionStatus } from "@/lib/subscription";
 
 // Auth-gated, per-user data (reads cookies) — never prerender this route.
@@ -49,6 +50,9 @@ export default async function DashboardHome({
         return <ApiKeysView />;
       case "team":
         return <TeamView />;
+      case "admin":
+        // Access is enforced by the admin API (ADMIN_EMAILS); others see a notice.
+        return <AdminPanel />;
       default:
         return <DashboardOverview data={data} />;
     }

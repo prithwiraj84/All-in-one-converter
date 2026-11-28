@@ -10,7 +10,7 @@ from __future__ import annotations
 from fastapi import APIRouter, BackgroundTasks, Depends
 
 from app.core import email as email_mod, supa
-from app.core.quota import require_user
+from app.core.quota import is_admin, require_user
 
 router = APIRouter(prefix="/api/me", tags=["me"])
 
@@ -21,7 +21,8 @@ async def my_plan(user: dict = Depends(require_user)) -> dict:
     plan = await supa.effective_plan(uid, user.get("email"))
     owner = await supa.is_paying_owner(uid)
     pro_until = await supa.get_pro_until(uid) if owner else None
-    return {"plan": plan, "owner": owner, "pro_until": pro_until}
+    # `admin` shows the dashboard's Admin Panel link (the API itself re-checks).
+    return {"plan": plan, "owner": owner, "pro_until": pro_until, "admin": is_admin(user)}
 
 
 @router.post("/welcome")

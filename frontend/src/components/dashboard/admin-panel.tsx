@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { useParams } from "next/navigation";
 import {
   ShieldCheck,
+  ShieldAlert,
   Users,
   Wrench,
   Server,
@@ -13,7 +13,6 @@ import {
   Activity,
   LayoutDashboard,
   RefreshCw,
-  LogOut,
   Loader2,
   Cpu,
   MemoryStick,
@@ -24,10 +23,9 @@ import { Button } from "@/components/ui/button";
 import { API_BASE } from "@/lib/api";
 import { cn, formatBytes } from "@/lib/utils";
 import {
+  AdminError,
   adminFetch,
-  adminLogin,
   setUserPlan,
-  type AdminCreds,
   type AdminUser,
   type LogEntry,
   type ObservabilityResp,
@@ -35,8 +33,6 @@ import {
   type PlanName,
   type ToolUse,
 } from "@/lib/admin-api";
-
-const SS_KEY = "aio-admin-pw";
 
 function fmtNum(n: number | null | undefined): string {
   return n == null ? "—" : n.toLocaleString();
@@ -159,11 +155,9 @@ const PLAN_DURATIONS = [
  * (also lets you re-grant/extend a paid plan with a fresh duration). */
 function PlanControl({
   user,
-  creds,
   onChanged,
 }: {
   user: AdminUser;
-  creds: AdminCreds;
   onChanged: () => void | Promise<void>;
 }) {
   const [plan, setPlan] = React.useState<PlanName>(user.plan as PlanName);
@@ -189,7 +183,7 @@ function PlanControl({
     setBusy(true);
     setErr(null);
     try {
-      await setUserPlan(creds, user.id, plan, paid ? days : undefined);
+      await setUserPlan(user.id, plan, paid ? days : undefined);
       await onChanged();
     } catch (e) {
       setErr((e as Error).message);
@@ -237,11 +231,9 @@ function PlanControl({
 
 function UsersTable({
   users,
-  creds,
   onChanged,
 }: {
   users: AdminUser[];
-  creds: AdminCreds;
   onChanged: () => void | Promise<void>;
 }) {
   return (
@@ -270,7 +262,7 @@ function UsersTable({
                   <p className="mt-1 text-[11px] text-slate-400">until {fmtDate(u.pro_until)}</p>
                 )}
               </td>
-              <td className="px-4 py-3"><PlanControl user={u} creds={creds} onChanged={onChanged} /></td>
+              <td className="px-4 py-3"><PlanControl user={u} onChanged={onChanged} /></td>
               <td className="px-4 py-3 text-right font-medium">{fmtNum(u.conversions)}</td>
               <td className="px-4 py-3 text-slate-500">{fmtDate(u.last_active)}</td>
               <td className="px-4 py-3 text-slate-500">{fmtDate(u.created_at)}</td>
@@ -347,7 +339,7 @@ const LOG_SCOPES = [
 ] as const;
 type LogScope = (typeof LOG_SCOPES)[number]["key"];
 
-function LogsSection({ creds }: { creds: AdminCreds }) {
+function LogsSection() {
   const [scope, setScope] = React.useState<LogScope>("backend");
   const [logs, setLogs] = React.useState<LogEntry[]>([]);
   const [note, setNote] = React.useState<string | null>(null);
@@ -362,13 +354,12 @@ function LogsSection({ creds }: { creds: AdminCreds }) {
         const kind = scope === "hf-build" ? "build" : "run";
         const r = await adminFetch<{ configured: boolean; error?: string; logs: LogEntry[] }>(
           `/hf-logs?kind=${kind}`,
-          creds,
         );
         if (!r.configured) setNote("Set HF_TOKEN, HF_USERNAME and HF_SPACE on the backend to view HF logs.");
         else if (r.error) setNote(r.error);
         setLogs(r.logs ?? []);
       } else {
-        const r = await adminFetch<{ logs: LogEntry[] }>(`/logs?scope=${scope}&limit=400`, creds);
+        const r = await adminFetch<{ logs: LogEntry[] }>(`/logs?scope=${scope}&limit=400`);
         setLogs(r.logs);
       }
     } catch (e) {
@@ -376,7 +367,7 @@ function LogsSection({ creds }: { creds: AdminCreds }) {
     } finally {
       setBusy(false);
     }
-  }, [scope, creds]);
+  }, [scope]);
 
   React.useEffect(() => {
     load();
@@ -411,7 +402,7 @@ function LogsSection({ creds }: { creds: AdminCreds }) {
               key={s.key}
               onClick={() => setScope(s.key)}
               className={cn(
-                "rounded-md px-2.5 py-1 text-xs sm:text-sm",
+                "min-h-9 rounded-md px-2.5 py-1 text-xs sm:text-sm",
                 scope === s.key ? "bg-slate-900 text-white" : "text-slate-600",
               )}
             >
@@ -517,13 +508,13 @@ function SupabaseSection({ data }: { data: OverviewResp }) {
   );
 }
 
-function VercelSection({ creds }: { creds: AdminCreds }) {
+function VercelSection() {
   const [count, setCount] = React.useState<number | null>(null);
   React.useEffect(() => {
-    adminFetch<{ logs: LogEntry[] }>("/logs?scope=frontend&limit=400", creds)
+    adminFetch<{ logs: LogEntry[] }>("/logs?scope=frontend&limit=400")
       .then((r) => setCount(r.logs.length))
       .catch(() => setCount(null));
-  }, [creds]);
+  }, []);
   return (
     <div className="space-y-4">
       <Card title="Frontend (Vercel)">
@@ -550,19 +541,19 @@ function VercelSection({ creds }: { creds: AdminCreds }) {
   );
 }
 
-function ObservabilitySection({ creds }: { creds: AdminCreds }) {
+function ObservabilitySection() {
   const [data, setData] = React.useState<ObservabilityResp | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let alive = true;
-    adminFetch<ObservabilityResp>("/observability", creds)
+    adminFetch<ObservabilityResp>("/observability")
       .then((d) => alive && setData(d))
       .catch((e) => alive && setErr((e as Error).message));
     return () => {
       alive = false;
     };
-  }, [creds]);
+  }, []);
 
   if (err) return <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{err}</p>;
   if (!data)
@@ -688,170 +679,130 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]["key"];
 
-function Panel({ creds, onLogout }: { creds: AdminCreds; onLogout: () => void }) {
+
+/** Shown instead of the panel when access is refused (not an admin, panel
+ *  disabled, or the session expired). */
+function AccessNotice({ error }: { error: AdminError }) {
+  const title =
+    error.status === 404 ? "Admin panel is turned off" : error.status === 401 ? "Please sign in again" : "No admin access";
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+      <span className="grid h-12 w-12 place-items-center rounded-xl bg-amber-100 text-amber-600">
+        <ShieldAlert className="h-6 w-6" />
+      </span>
+      <p className="font-display text-lg font-semibold text-slate-900">{title}</p>
+      <p className="max-w-md text-sm text-slate-500">{error.message}</p>
+    </div>
+  );
+}
+
+/**
+ * Admin panel, shown in the dashboard (?tab=admin) to users whose email is in
+ * the backend's ADMIN_EMAILS. The sidebar link is only a convenience — every
+ * request is authorized again on the server.
+ */
+export function AdminPanel() {
   const [tab, setTab] = React.useState<TabKey>("overview");
   const [overview, setOverview] = React.useState<OverviewResp | null>(null);
   const [users, setUsers] = React.useState<AdminUser[] | null>(null);
   const [tools, setTools] = React.useState<ToolUse[] | null>(null);
-  const [err, setErr] = React.useState<string | null>(null);
+  const [err, setErr] = React.useState<Error | null>(null);
+  const [refreshing, setRefreshing] = React.useState(false);
 
   const refresh = React.useCallback(async () => {
+    setRefreshing(true);
     setErr(null);
     try {
       const [o, u, t] = await Promise.all([
-        adminFetch<OverviewResp>("/overview", creds),
-        adminFetch<{ users: AdminUser[] }>("/users", creds),
-        adminFetch<{ tools: ToolUse[] }>("/tools", creds),
+        adminFetch<OverviewResp>("/overview"),
+        adminFetch<{ users: AdminUser[] }>("/users"),
+        adminFetch<{ tools: ToolUse[] }>("/tools"),
       ]);
       setOverview(o);
       setUsers(u.users);
       setTools(t.tools);
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(e as Error);
+    } finally {
+      setRefreshing(false);
     }
-  }, [creds]);
+  }, []);
 
   React.useEffect(() => {
     refresh();
   }, [refresh]);
 
+  const accessError = err instanceof AdminError && [401, 403, 404].includes(err.status) ? err : null;
+
   return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3">
-        <div className="flex items-center gap-2">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-gradient text-white">
-            <ShieldCheck className="h-4.5 w-4.5" />
-          </span>
-          <span className="font-display font-bold text-slate-900">Admin</span>
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="flex items-center gap-2.5 font-display text-2xl font-bold tracking-tight sm:text-3xl">
+            <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-gradient text-white">
+              <ShieldCheck className="h-5 w-5" />
+            </span>
+            Admin Panel
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Users, plans, usage and system health — visible only to admin accounts.
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={refresh}>
-            <RefreshCw className="h-4 w-4" /> Refresh
+        {!accessError && (
+          <Button variant="outline" size="sm" onClick={refresh} disabled={refreshing} className="self-start sm:self-auto">
+            <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} /> Refresh
           </Button>
-          <Button variant="ghost" size="sm" onClick={onLogout}>
-            <LogOut className="h-4 w-4" /> Sign out
-          </Button>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-6xl px-4 py-6">
-        <nav className="mb-6 flex flex-wrap gap-1.5">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-                tab === t.key ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-white",
-              )}
-            >
-              <t.icon className="h-4 w-4" /> {t.label}
-            </button>
-          ))}
-        </nav>
-
-        {err && <p className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{err}</p>}
-
-        {!overview ? (
-          <div className="flex items-center justify-center gap-2 py-20 text-slate-500">
-            <Loader2 className="h-5 w-5 animate-spin" /> Loading…
-          </div>
-        ) : (
-          <>
-            {tab === "overview" && <Overview data={overview} />}
-            {tab === "users" && <UsersTable users={users ?? []} creds={creds} onChanged={refresh} />}
-            {tab === "tools" && <ToolsList tools={tools ?? []} />}
-            {tab === "system" && <SystemSection data={overview} />}
-            {tab === "observability" && <ObservabilitySection creds={creds} />}
-            {tab === "logs" && <LogsSection creds={creds} />}
-            {tab === "supabase" && <SupabaseSection data={overview} />}
-            {tab === "vercel" && <VercelSection creds={creds} />}
-          </>
         )}
       </div>
+
+      {accessError ? (
+        <AccessNotice error={accessError} />
+      ) : (
+        <>
+          <nav
+            aria-label="Admin sections"
+            className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setTab(t.key)}
+                aria-pressed={tab === t.key}
+                className={cn(
+                  "inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors",
+                  tab === t.key
+                    ? "bg-slate-900 text-white"
+                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                )}
+              >
+                <t.icon className="h-4 w-4" /> {t.label}
+              </button>
+            ))}
+          </nav>
+
+          {err && <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{err.message}</p>}
+
+          {!overview ? (
+            !err && (
+              <div className="flex items-center justify-center gap-2 py-20 text-slate-500">
+                <Loader2 className="h-5 w-5 animate-spin" /> Loading…
+              </div>
+            )
+          ) : (
+            <>
+              {tab === "overview" && <Overview data={overview} />}
+              {tab === "users" && <UsersTable users={users ?? []} onChanged={refresh} />}
+              {tab === "tools" && <ToolsList tools={tools ?? []} />}
+              {tab === "system" && <SystemSection data={overview} />}
+              {tab === "observability" && <ObservabilitySection />}
+              {tab === "logs" && <LogsSection />}
+              {tab === "supabase" && <SupabaseSection data={overview} />}
+              {tab === "vercel" && <VercelSection />}
+            </>
+          )}
+        </>
+      )}
     </div>
   );
-}
-
-function LoginGate({ token, onAuthed }: { token: string; onAuthed: (c: AdminCreds) => void }) {
-  const [password, setPassword] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [err, setErr] = React.useState<string | null>(null);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setErr(null);
-    const creds = { token, password };
-    try {
-      await adminLogin(creds);
-      sessionStorage.setItem(SS_KEY, password);
-      onAuthed(creds);
-    } catch (e2) {
-      setErr((e2 as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="grid min-h-screen place-items-center bg-slate-100 p-4">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-lg">
-        <div className="mb-4 flex items-center gap-2">
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-gradient text-white">
-            <ShieldCheck className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="font-display font-bold text-slate-900">Admin access</p>
-            <p className="text-xs text-slate-400">Enter the admin password</p>
-          </div>
-        </div>
-        <input
-          type="password"
-          autoFocus
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Password"
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
-        />
-        {err && <p className="mt-2 text-sm text-red-600">{err}</p>}
-        <Button type="submit" variant="gradient" className="mt-4 w-full" disabled={busy || !password}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} Unlock
-        </Button>
-      </form>
-    </div>
-  );
-}
-
-export default function AdminPage() {
-  const params = useParams<{ token: string }>();
-  const token = params?.token ?? "";
-  const [creds, setCreds] = React.useState<AdminCreds | null>(null);
-  const [checked, setChecked] = React.useState(false);
-
-  // Restore a saved password (session-scoped) on reload.
-  React.useEffect(() => {
-    const pw = typeof window !== "undefined" ? sessionStorage.getItem(SS_KEY) : null;
-    if (pw) {
-      const c = { token, password: pw };
-      adminLogin(c).then(() => setCreds(c)).catch(() => sessionStorage.removeItem(SS_KEY)).finally(() => setChecked(true));
-    } else {
-      setChecked(true);
-    }
-  }, [token]);
-
-  function logout() {
-    sessionStorage.removeItem(SS_KEY);
-    setCreds(null);
-  }
-
-  if (!checked) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-slate-100">
-        <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
-      </div>
-    );
-  }
-  if (!creds) return <LoginGate token={token} onAuthed={setCreds} />;
-  return <Panel creds={creds} onLogout={logout} />;
 }

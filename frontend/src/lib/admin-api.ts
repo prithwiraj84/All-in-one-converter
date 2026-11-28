@@ -1,9 +1,5 @@
 import { API_BASE } from "./api";
-
-export interface AdminCreds {
-  token: string;
-  password: string;
-}
+import { sessionToken } from "./business-api";
 
 export interface SystemStats {
   available: boolean;
@@ -93,40 +89,46 @@ export interface ObservabilityResp {
   };
 }
 
-export async function adminFetch<T>(
-  path: string,
-  creds: AdminCreds,
-  init?: RequestInit,
-): Promise<T> {
+/** A failed admin request, carrying the HTTP status so the UI can tailor its message. */
+export class AdminError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** Admin API call, authenticated with the signed-in user's session. The backend
+ *  only allows users whose email is listed in ADMIN_EMAILS. */
+export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = await sessionToken();
   const res = await fetch(`${API_BASE}/api/admin${path}`, {
     ...init,
     cache: "no-store",
     headers: {
       ...(init?.headers || {}),
-      "X-Admin-Token": creds.token,
-      "X-Admin-Password": creds.password,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
-  if (res.status === 401) throw new Error("Invalid password.");
-  if (res.status === 404) throw new Error("Admin panel isn't enabled, or the URL token is wrong.");
-  if (!res.ok) throw new Error(`Request failed (${res.status}).`);
+  if (res.status === 401) throw new AdminError("Your session has expired — please sign in again.", 401);
+  if (res.status === 403) throw new AdminError("This account doesn't have admin access.", 403);
+  if (res.status === 404) {
+    throw new AdminError("The admin panel is turned off. Set ADMIN_EMAILS on the backend to enable it.", 404);
+  }
+  if (!res.ok) throw new AdminError(`Request failed (${res.status}).`, res.status);
   return res.json() as Promise<T>;
-}
-
-export async function adminLogin(creds: AdminCreds): Promise<void> {
-  await adminFetch("/login", creds, { method: "POST" });
 }
 
 export type PlanName = "free" | "pro" | "business";
 
 /** Admin override of a user's plan. Paid plans get a `days`-long grant (default 365). */
 export async function setUserPlan(
-  creds: AdminCreds,
   userId: string,
   plan: PlanName,
   days?: number,
 ): Promise<{ ok: boolean; user_id: string; plan: string; pro_until: string | null }> {
-  return adminFetch("/set-plan", creds, {
+  return adminFetch("/set-plan", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ user_id: userId, plan, days }),

@@ -30,14 +30,17 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 60
     app_secret_key: str = "change-me-in-production"
 
-    # Admin panel — reachable at /admin/<ADMIN_PATH_TOKEN> and gated by a
-    # password. Both must be set to enable the panel; otherwise it's disabled.
-    admin_path_token: str | None = None
-    admin_password: str | None = None
+    # Admin panel — shown in the dashboard (below Settings) to signed-in users
+    # whose confirmed email is in this comma-separated list. Blank = disabled.
+    admin_emails: str = ""
+
+    @property
+    def admin_email_list(self) -> list[str]:
+        return [e.strip().lower() for e in self.admin_emails.split(",") if e.strip()]
 
     @property
     def admin_enabled(self) -> bool:
-        return bool(self.admin_path_token and self.admin_password)
+        return bool(self.admin_email_list)
 
     # Hugging Face Space logs in the admin panel (container 'run' + Docker
     # 'build'). Needs a read token + the Space owner/name. Optional.

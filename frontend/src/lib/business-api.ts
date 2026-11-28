@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 /** Business-plan APIs (REST API keys + Team workspaces). All calls authenticate
  * with the signed-in user's Supabase session token. */
 
-async function sessionToken(): Promise<string | null> {
+export async function sessionToken(): Promise<string | null> {
   try {
     const { data } = await createClient().auth.getSession();
     return data.session?.access_token ?? null;
@@ -41,6 +41,7 @@ async function detail(res: Response, fallback: string): Promise<string> {
 export interface MePlan {
   plan: string;
   owner: boolean; // true only for a paying owner (not an inherited member)
+  admin?: boolean; // email is in the backend ADMIN_EMAILS list (shows the Admin Panel)
   pro_until: string | null;
 }
 

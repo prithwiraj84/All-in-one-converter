@@ -105,6 +105,28 @@ async def require_user(request: Request) -> dict:
     return user
 
 
+def is_admin(user: dict | None) -> bool:
+    """True for a signed-in user whose confirmed email is listed in ADMIN_EMAILS.
+    An unconfirmed address never counts, so nobody can claim an admin email by
+    signing up with it."""
+    if not user or not settings.admin_enabled:
+        return False
+    email = (user.get("email") or "").strip().lower()
+    confirmed = user.get("email_confirmed_at") or user.get("confirmed_at")
+    return bool(email and confirmed and email in settings.admin_email_list)
+
+
+async def require_admin(request: Request) -> dict:
+    """Dependency for the admin panel API. 404 while the panel is disabled (no
+    ADMIN_EMAILS) so it stays hidden; 403 for signed-in non-admins."""
+    if not settings.admin_enabled:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    user = await require_user(request)
+    if not is_admin(user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This account doesn't have admin access.")
+    return user
+
+
 async def require_business(request: Request) -> dict:
     """Signed-in user whose *effective* plan is Business (own plan or via a team).
     Used to gate REST API key management — team members inherit access too."""
