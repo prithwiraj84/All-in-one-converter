@@ -27,7 +27,9 @@ from app.routers import (
     health as health_router,
     jobs as jobs_router,
     keys as keys_router,
+    growth as growth_router,
     me as me_router,
+    shares as shares_router,
     payments as payments_router,
     teams as teams_router,
     worker as worker_router,
@@ -88,7 +90,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["Content-Disposition"],
+    expose_headers=["Content-Disposition", "X-Filename"],
 )
 
 register_exception_handlers(app)
@@ -104,6 +106,8 @@ _OPEN_ROUTERS = {
     id(keys_router.router),
     id(teams_router.router),
     id(me_router.router),
+    id(shares_router.router),
+    id(growth_router.router),
     id(admin_router.router),
     id(worker_router.router),  # authenticated by QStash signature, not user quota
 }

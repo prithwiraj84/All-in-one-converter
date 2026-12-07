@@ -17,6 +17,7 @@ import {
   KeyRound,
   Users,
   ShieldCheck,
+  Gift,
   type LucideIcon,
 } from "lucide-react";
 import { Logo } from "@/components/shared/logo";
@@ -53,13 +54,16 @@ const NAV_ITEMS: NavItem[] = [
 // Inserted after "Conversions" when the user's plan includes them (Admin Panel → Plans).
 const API_NAV: NavItem = { label: "API", href: "/dashboard?tab=api", icon: KeyRound };
 const TEAM_NAV: NavItem = { label: "Team", href: "/dashboard?tab=team", icon: Users };
+// Shown when the referral program is switched on (Admin Panel → Referrals).
+const REFER_NAV: NavItem = { label: "Refer & earn", href: "/dashboard?tab=refer", icon: Gift };
 
 // Shown right below Settings for admin accounts (emails in the backend ADMIN_EMAILS).
 const ADMIN_NAV: NavItem = { label: "Admin Panel", href: "/dashboard?tab=admin", icon: ShieldCheck };
 
-function navItemsFor(plan: CatalogPlan, admin: boolean): NavItem[] {
+function navItemsFor(plan: CatalogPlan, admin: boolean, referrals: boolean): NavItem[] {
   const extra = [...(plan.api_access ? [API_NAV] : []), ...(plan.team_access ? [TEAM_NAV] : [])];
-  const items = extra.length ? [...NAV_ITEMS.slice(0, 3), ...extra, ...NAV_ITEMS.slice(3)] : NAV_ITEMS;
+  let items = extra.length ? [...NAV_ITEMS.slice(0, 3), ...extra, ...NAV_ITEMS.slice(3)] : NAV_ITEMS;
+  if (referrals) items = [...items.slice(0, -1), REFER_NAV, items[items.length - 1]];
   return admin ? [...items, ADMIN_NAV] : items;
 }
 
@@ -230,9 +234,9 @@ export function DashboardShell({ children, user }: DashboardShellProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const isActive = useIsActive();
   const initials = getInitials(user);
-  const { plan, admin } = useSubscription();
+  const { plan, admin, features } = useSubscription();
   const { resolve } = usePlans();
-  const navItems = navItemsFor(resolve(plan), admin);
+  const navItems = navItemsFor(resolve(plan), admin, features.referrals);
   const searchParams = useSearchParams();
   // While the Admin Panel is open, the sidebar shows its grouped sections.
   const inAdmin = admin && searchParams.get("tab") === "admin";

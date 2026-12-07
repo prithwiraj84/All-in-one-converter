@@ -17,7 +17,7 @@ import re
 from datetime import datetime, timezone
 
 from app.config import settings
-from app.core import admin_store as store, plans as catalog
+from app.core import admin_store as store, plans as catalog, students
 from app.core.errors import AdminStoreError, ProcessingError
 
 logger = logging.getLogger("aio.coupons")
@@ -26,7 +26,8 @@ CODE_RE = re.compile(r"^[A-Z0-9][A-Z0-9_-]{2,31}$")
 MIN_CHARGE = 100  # Razorpay's minimum order: ₹1 (in paise)
 _FIELDS = (
     "id,code,description,discount_type,discount_value,max_discount,plans,starts_at,expires_at,"
-    "max_redemptions,max_per_user,first_purchase_only,allowed_emails,auto_apply,active,created_at,updated_at"
+    "max_redemptions,max_per_user,first_purchase_only,allowed_emails,auto_apply,active,students_only,"
+    "created_at,updated_at"
 )
 
 
@@ -96,6 +97,7 @@ def check(
     used_by_user: int,
     has_paid_before: bool,
     now: datetime | None = None,
+    is_student: bool = False,
 ) -> None:
     """Raise CouponError (with a buyer-friendly message) if it can't be used."""
     state = status_of(coupon, used_total, now)
@@ -118,6 +120,8 @@ def check(
         raise CouponError("This coupon is for first-time purchases only.")
     if coupon.get("max_per_user") and used_by_user >= int(coupon["max_per_user"]):
         raise CouponError("You've already used this coupon.")
+    if coupon.get("students_only") and not is_student:
+        raise CouponError("This discount is for verified students. Verify your student email in Settings first.")
 
 
 def label(coupon: dict) -> str:
@@ -160,6 +164,7 @@ async def _evaluate(coupon: dict, user: dict, plan: str) -> tuple[dict, int]:
         used_total=used_total,
         used_by_user=used_by_user,
         has_paid_before=await _has_paid_before(user["id"]) if coupon.get("first_purchase_only") else False,
+        is_student=await students.is_verified(user["id"]) if coupon.get("students_only") else False,
     )
     return coupon, used_by_user
 

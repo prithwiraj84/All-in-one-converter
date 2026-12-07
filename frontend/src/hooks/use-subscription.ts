@@ -17,6 +17,7 @@ export function useSubscription() {
   const [proUntil, setProUntil] = useState<string | null>(null);
   const [owner, setOwner] = useState(false);
   const [admin, setAdmin] = useState(false);
+  const [features, setFeatures] = useState({ referrals: false, students: false, auto_renew: false });
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -33,6 +34,7 @@ export function useSubscription() {
         setProUntil(d.pro_until);
         setOwner(Boolean(d.owner));
         setAdmin(Boolean(d.admin));
+        if (d.features) setFeatures(d.features);
         setReady(true);
       })
       .catch(async () => {
@@ -56,5 +58,5 @@ export function useSubscription() {
     };
   }, [user, loading]);
 
-  return { plan, proUntil, owner, admin, ready, loggedIn: Boolean(user) };
+  return { plan, proUntil, owner, admin, features, ready, loggedIn: Boolean(user) };
 }

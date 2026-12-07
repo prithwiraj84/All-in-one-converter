@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Check,
@@ -10,6 +10,8 @@ import {
   File as FileIcon,
   Loader2,
   RotateCcw,
+  Bell,
+  BellRing,
   Sparkles,
   TriangleAlert,
 } from "lucide-react";
@@ -36,6 +38,10 @@ import { FileDropzone } from "./file-dropzone";
 import { DownloadGate } from "./download-gate";
 import { AdUnit } from "@/components/ads/ad-unit";
 import { ToolOptionsForm, defaultOptionValues, type OptionValues } from "./tool-options-form";
+import { ImportSources } from "./import-sources";
+import { ShareButton } from "./share-dialog";
+import { FavoriteButton, FeedbackThumbs, SaveToDriveButton } from "./result-extras";
+import { setDropTarget, takePendingFiles } from "@/lib/pending-files";
 
 /** Numbered step heading ("① Add your file") — ticks green once done. */
 function StepLabel({ n, done, children }: { n: number; done?: boolean; children: React.ReactNode }) {
@@ -72,6 +78,68 @@ export function ToolWorkspace({ slug }: { slug: string }) {
   const isClientResult = Boolean(state.result?.client);
   const allowDownload = canDownload;
   const resolveDl = (path: string) => (isClientResult ? path : downloadUrl(path));
+
+  // Files dropped elsewhere on the site (or imported) for this tool.
+  useEffect(() => {
+    if (!tool) return;
+    const handed = takePendingFiles(slug);
+    if (handed?.length) setFiles(tool.multiple ? handed : handed.slice(0, 1));
+  }, [slug, tool]);
+
+  // A file dropped anywhere on this page goes into this tool.
+  const busyRef = useRef(false);
+  busyRef.current = state.stage === "uploading" || state.stage === "processing";
+  useEffect(() => {
+    if (!tool || tool.workspace) return;
+    setDropTarget({
+      slug,
+      title: tool.title,
+      accept: tool.accept,
+      multiple: tool.multiple,
+      deliver: (fs) => {
+        if (busyRef.current) return;
+        if (state.stage === "done") reset();
+        setFiles((prev) => (tool.multiple ? [...prev, ...fs] : fs.slice(0, 1)));
+      },
+    });
+    return () => setDropTarget(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, tool, state.stage]);
+
+  // "Notify me when it's done": a system notification if the tab is hidden.
+  const [notifyPerm, setNotifyPerm] = useState<NotificationPermission | "unsupported">("unsupported");
+  useEffect(() => {
+    if (typeof window !== "undefined" && "Notification" in window) setNotifyPerm(Notification.permission);
+  }, []);
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    const busyNow = state.stage === "uploading" || state.stage === "processing";
+    if (wasBusy.current && !busyNow && (state.stage === "done" || state.stage === "error")) {
+      if (document.hidden && "Notification" in window && Notification.permission === "granted" && tool) {
+        try {
+          const n = new Notification(state.stage === "done" ? "Your file is ready ✅" : "Conversion failed", {
+            body: state.stage === "done" ? `${tool.title} finished — come back to download it.` : `${tool.title} couldn't finish. Tap to retry.`,
+            icon: "/icon-192.png",
+            tag: `aio-${slug}`,
+          });
+          n.onclick = () => {
+            window.focus();
+            n.close();
+          };
+        } catch {
+          /* some browsers only allow notifications from the service worker */
+        }
+      }
+    }
+    wasBusy.current = busyNow;
+  }, [state.stage, slug, tool]);
+
+  async function askNotify() {
+    if (!("Notification" in window)) return;
+    const perm = await Notification.requestPermission();
+    setNotifyPerm(perm);
+    if (perm === "granted") toast.success("We'll notify you when it's done — feel free to switch tabs.");
+  }
 
   // After the OAuth round-trip the in-memory result is gone, so we restore the
   // file the user was trying to download from sessionStorage.
@@ -133,7 +201,7 @@ export function ToolWorkspace({ slug }: { slug: string }) {
       // ── Quota: daily task limit (tracked for signed-in users) ───────
       if (loggedIn && Number.isFinite(limits.dailyTasks) && tasksToday >= limits.dailyTasks) {
         toast.error(
-          `You've used all ${limits.dailyTasks} of today's tasks on the ${limits.label} plan. Upgrade to Pro for unlimited.`,
+          `You've used all ${limits.dailyTasks} of today's tasks on the ${limits.label} plan. Upgrade your plan for more.`,
         );
         return;
       }
@@ -202,10 +270,11 @@ export function ToolWorkspace({ slug }: { slug: string }) {
         <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-gradient text-white">
           <Icon className="h-5 w-5" />
         </span>
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="font-display text-base font-semibold leading-tight">{tool.title}</h2>
           <p className="text-xs text-muted-foreground">{tool.description}</p>
         </div>
+        <FavoriteButton slug={tool.slug} title={tool.title} />
       </div>
 
       <div className="p-6">
@@ -326,6 +395,26 @@ export function ToolWorkspace({ slug }: { slug: string }) {
                 </Button>
               </div>
 
+              {tool.resultType === "file" && state.result.download_url && allowDownload && !authLoading && (
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  {!isClientResult && user && (
+                    <ShareButton
+                      downloadUrl={state.result.download_url}
+                      filename={state.result.output_filename ?? "file"}
+                      size="lg"
+                      className="flex-1"
+                    />
+                  )}
+                  <SaveToDriveButton
+                    url={resolveDl(state.result.download_url)}
+                    filename={state.result.output_filename ?? "file"}
+                    className="flex-1"
+                  />
+                </div>
+              )}
+
+              <FeedbackThumbs tool={tool.slug} />
+
               {/* Ad shown to free/consented users only (Pro users see nothing). */}
               <AdUnit minHeight={100} />
 
@@ -393,9 +482,26 @@ export function ToolWorkspace({ slug }: { slug: string }) {
                   );
                 })()}
               </div>
-              <Button variant="ghost" size="sm" onClick={cancel}>
-                Cancel
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {notifyPerm === "default" && (
+                  <Button variant="outline" size="sm" onClick={askNotify}>
+                    <Bell className="h-4 w-4" /> Notify me when it&apos;s done
+                  </Button>
+                )}
+                {notifyPerm === "granted" && (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <BellRing className="h-3.5 w-3.5" /> We&apos;ll notify you — you can switch tabs.
+                  </span>
+                )}
+                <Button variant="ghost" size="sm" onClick={cancel}>
+                  Cancel
+                </Button>
+              </div>
+              {user && (
+                <p className="text-xs text-muted-foreground">
+                  Long conversions also email you when they finish (change this in Settings).
+                </p>
+              )}
             </motion.div>
           ) : (
             /* ── IDLE / ERROR ───────────────────────────────── */
@@ -415,6 +521,11 @@ export function ToolWorkspace({ slug }: { slug: string }) {
                 accept={tool.accept}
                 multiple={tool.multiple}
                 maxSizeMb={maxMb}
+              />
+              <ImportSources
+                accept={tool.accept}
+                multiple={tool.multiple}
+                onFiles={(fs) => setFiles((prev) => (tool.multiple ? [...prev, ...fs] : fs.slice(0, 1)))}
               />
 
               {hasVisibleOptions && files.length > 0 && (

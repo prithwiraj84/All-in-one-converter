@@ -28,6 +28,8 @@ export interface CatalogPlan {
   visible: boolean;
   purchasable: boolean;
   sort_order: number;
+  /** Plan to compare with for a "Save X%" badge (e.g. a yearly plan → its monthly plan). */
+  compare_to?: string | null;
 }
 
 export const FREE_PLAN = "free";
@@ -73,7 +75,7 @@ export function normalizePlans(rows: Partial<CatalogPlan>[] | null | undefined):
   if (!rows || rows.length === 0) return DEFAULT_PLANS;
   const out = rows
     .filter((r): r is Partial<CatalogPlan> & { key: string } => typeof r?.key === "string" && r.key.length > 0)
-    .map((r) => {
+    .map((r): CatalogPlan => {
       const price = Math.max(0, num(r.price, 0));
       return {
         key: r.key,
@@ -94,6 +96,7 @@ export function normalizePlans(rows: Partial<CatalogPlan>[] | null | undefined):
         visible: r.visible !== false,
         purchasable: Boolean(r.purchasable) && price > 0 && r.key !== FREE_PLAN,
         sort_order: num(r.sort_order, 0),
+        compare_to: typeof r.compare_to === "string" && r.compare_to ? r.compare_to : null,
       };
     });
   if (!out.some((p) => p.key === FREE_PLAN)) out.unshift(DEFAULT_PLANS[0]);
@@ -142,6 +145,16 @@ export function periodLabel(days: number): string {
 export function formatRupees(paise: number): string {
   const rupees = paise / 100;
   return `₹${rupees.toLocaleString("en-IN", { maximumFractionDigits: Number.isInteger(rupees) ? 0 : 2 })}`;
+}
+
+/** "Save 17%" for a plan compared per day with the plan it's linked to, or null. */
+export function savingsPercent(plan: CatalogPlan, plans: CatalogPlan[]): number | null {
+  const other = plan.compare_to ? findPlan(plans, plan.compare_to) : undefined;
+  if (!other || !other.price || !plan.price || !other.period_days || !plan.period_days) return null;
+  const perDay = plan.price / plan.period_days;
+  const otherPerDay = other.price / other.period_days;
+  const pct = Math.round((1 - perDay / otherPerDay) * 100);
+  return pct >= 1 ? pct : null;
 }
 
 /** Plain-language file deletion promise for the legal pages and FAQ. */

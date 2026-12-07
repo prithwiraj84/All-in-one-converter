@@ -222,6 +222,8 @@ export interface CouponInput {
   allowed_emails: string[];
   auto_apply: boolean;
   active: boolean;
+  /** Only verified students can use it. */
+  students_only: boolean;
 }
 
 export interface CouponRow extends CouponInput {
@@ -308,6 +310,91 @@ export interface AdRevenueInput {
   period_end: string;
   amount: number;
   note: string;
+}
+
+export interface BillingSettings {
+  legal_name: string;
+  address: string;
+  state: string;
+  gstin: string;
+  pan: string;
+  sac: string;
+  gst_rate: number;
+  invoice_prefix: string;
+  email: string;
+  phone: string;
+}
+
+export interface AdminInvoice {
+  number: string;
+  payment_id: string;
+  user_id: string | null;
+  issued_at: string;
+  buyer: { name?: string | null; email?: string | null; company?: string; gstin?: string };
+  plan: string;
+  amount: number;
+  taxable: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  gst_rate: number;
+  currency: string;
+}
+
+export interface AutoRenewRow {
+  user_id: string;
+  user_email: string | null;
+  plan: string;
+  status: string;
+  auto_renew: boolean;
+  razorpay_subscription_id: string;
+  created_at: string;
+}
+
+export interface ReferralSettings {
+  enabled: boolean;
+  reward_plan: string;
+  friend_days: number;
+  referrer_days: number;
+  trigger: "signup" | "purchase";
+  monthly_cap: number;
+  max_account_age_hours: number;
+}
+
+export interface ReferralRow {
+  id: string;
+  referrer_id: string | null;
+  referrer_email: string | null;
+  referred_id: string;
+  referred_email: string | null;
+  status: "pending" | "rewarded" | "rejected";
+  reason: string;
+  referrer_days: number;
+  friend_days: number;
+  created_at: string;
+  rewarded_at: string | null;
+}
+
+export interface StudentSettings {
+  enabled: boolean;
+  domains: string[];
+  valid_months: number;
+}
+
+export interface StudentRow {
+  id: string;
+  email: string;
+  name: string | null;
+  student_email: string;
+  student_until: string | null;
+  plan: string;
+}
+
+export interface FeedbackSummary {
+  days: number;
+  total: number;
+  tools: { tool: string; up: number; down: number; total: number; satisfaction: number; reasons: Record<string, number> }[];
+  comments: { tool: string; rating: number; reason: string; comment: string; user_email?: string | null; created_at: string }[];
 }
 
 export interface TeamMemberRow {
@@ -411,6 +498,23 @@ export const adminApi = {
   deleteAdRevenue: (id: string) => send<{ ok: true }>("DELETE", `/ad-revenue/${id}`),
   syncAdsense: () => send<{ imported: number }>("POST", "/ad-revenue/sync"),
 
+  billingSettings: () => adminFetch<{ settings: BillingSettings; states: Record<string, string> }>("/settings/billing"),
+  saveBillingSettings: (body: BillingSettings) =>
+    send<{ settings: BillingSettings; states: Record<string, string> }>("PUT", "/settings/billing", body),
+  invoices: () => adminFetch<{ invoices: AdminInvoice[]; ready: boolean }>("/invoices"),
+  autoRenew: () => adminFetch<{ subscriptions: AutoRenewRow[] }>("/subscriptions"),
+
+  referrals: () =>
+    adminFetch<{ settings: ReferralSettings; referrals: ReferralRow[]; plans: { key: string; name: string }[] }>("/referrals"),
+  saveReferralSettings: (body: ReferralSettings) => send<{ settings: ReferralSettings }>("PUT", "/settings/referrals", body),
+  rejectReferral: (id: string) => send<{ ok: true }>("POST", `/referrals/${id}/reject`),
+
+  students: () => adminFetch<{ settings: StudentSettings; students: StudentRow[] }>("/students"),
+  saveStudentSettings: (body: StudentSettings) => send<{ settings: StudentSettings }>("PUT", "/settings/students", body),
+  revokeStudent: (userId: string) => send<{ ok: true }>("DELETE", `/students/${userId}`),
+
+  feedback: (days = 90) => adminFetch<FeedbackSummary>(`/feedback${query({ days })}`),
+
   site: () => adminFetch<SiteSettings>("/site"),
   saveSite: (body: Omit<SiteSettings, "icon" | "updated_at">) => send<SiteSettings>("PUT", "/site", body),
   uploadIcon: (file: File) => {
@@ -420,6 +524,22 @@ export const adminApi = {
   },
   resetIcon: () => send<SiteSettings>("DELETE", "/site/icon"),
 };
+
+/** Download an admin-only file (e.g. an invoice PDF). */
+export async function adminDownload(path: string, filename: string): Promise<void> {
+  const token = await sessionToken();
+  const res = await fetch(`${API_BASE}/api/admin${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) {
+    const detail = await errorMessage(res);
+    throw new AdminError(detail || `Download failed (${res.status}).`, res.status);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: filename });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
 
 /** Ask the website to show freshly saved settings now (instead of within 5 min). */
 export async function refreshLiveSite(): Promise<boolean> {

@@ -440,3 +440,148 @@ create table if not exists public.ad_revenue (
 );
 create index if not exists ad_revenue_period_idx on public.ad_revenue (period_start, period_end);
 alter table public.ad_revenue enable row level security;  -- backend only
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- Growth & billing: favourites, notifications, billing details, GST invoices,
+-- auto-renewing subscriptions, referrals, student verification, share links,
+-- tool feedback. Safe to re-run.
+-- ════════════════════════════════════════════════════════════════════════════
+
+-- ── profile additions ───────────────────────────────────────────────────────
+alter table public.profiles add column if not exists favorite_tools text[] not null default '{}';
+alter table public.profiles add column if not exists notify_email boolean not null default true;
+alter table public.profiles add column if not exists billing jsonb not null default '{}'::jsonb;  -- name, company, gstin, address, state
+alter table public.profiles add column if not exists student_email text;
+alter table public.profiles add column if not exists student_until timestamptz;
+alter table public.profiles add column if not exists referral_code text;
+alter table public.profiles add column if not exists referred_by uuid references auth.users (id) on delete set null;
+create unique index if not exists profiles_referral_code_idx on public.profiles (referral_code) where referral_code is not null;
+-- One student email can unlock the discount for one account only.
+create unique index if not exists profiles_student_email_idx on public.profiles (lower(student_email)) where student_email is not null;
+-- Users may change their favourites and email preference themselves; billing,
+-- student and referral fields are written by the backend only.
+grant update (name, avatar_url, favorite_tools, notify_email) on public.profiles to authenticated;
+
+-- ── key/value settings for the backend (Admin Panel) ────────────────────────
+create table if not exists public.app_settings (
+  key         text primary key,                 -- 'billing', 'referrals', 'students'
+  value       jsonb not null default '{}'::jsonb,
+  updated_at  timestamptz not null default now()
+);
+alter table public.app_settings enable row level security;  -- backend only
+
+-- ── auto-renewing subscriptions (Razorpay Subscriptions / UPI AutoPay) ──────
+alter table public.subscriptions add column if not exists razorpay_subscription_id text;
+alter table public.subscriptions add column if not exists auto_renew boolean not null default false;
+create unique index if not exists subscriptions_rzp_idx on public.subscriptions (razorpay_subscription_id)
+  where razorpay_subscription_id is not null;
+-- Razorpay plan objects created for our plans (one per plan + price + period).
+create table if not exists public.razorpay_plans (
+  key          text primary key,                -- '<plan>:<price>:<period_days>'
+  rzp_plan_id  text not null,
+  created_at   timestamptz not null default now()
+);
+alter table public.razorpay_plans enable row level security;  -- backend only
+
+-- ── GST invoices ────────────────────────────────────────────────────────────
+-- One invoice per paid payment, numbered without gaps per financial year
+-- (April–March), with seller and buyer details frozen at issue time.
+create table if not exists public.invoices (
+  id          uuid primary key default gen_random_uuid(),
+  number      text not null unique,             -- e.g. AIO/2026-27/0001
+  fy          text not null,                    -- '2026-27'
+  seq         integer not null,
+  payment_id  text not null unique,
+  user_id     uuid references auth.users (id) on delete set null,
+  issued_at   timestamptz not null default now(),
+  seller      jsonb not null,
+  buyer       jsonb not null,
+  plan        text not null,
+  description text not null,
+  amount      integer not null,                 -- total paid, paise
+  taxable     integer not null,                 -- value before GST
+  cgst        integer not null default 0,
+  sgst        integer not null default 0,
+  igst        integer not null default 0,
+  gst_rate    numeric(5, 2) not null default 0,
+  currency    text not null default 'INR'
+);
+create index if not exists invoices_user_idx on public.invoices (user_id, issued_at desc);
+alter table public.invoices enable row level security;  -- backend only
+
+create table if not exists public.invoice_counters (
+  fy    text primary key,
+  last  integer not null default 0
+);
+alter table public.invoice_counters enable row level security;  -- backend only
+
+-- Next invoice serial for a financial year, atomically (no gaps, no repeats).
+create or replace function public.next_invoice_seq(p_fy text)
+returns integer language sql security definer set search_path = public as $$
+  insert into public.invoice_counters (fy, last) values (p_fy, 1)
+  on conflict (fy) do update set last = public.invoice_counters.last + 1
+  returning last;
+$$;
+revoke all on function public.next_invoice_seq(text) from public, anon, authenticated;
+
+-- ── referrals ───────────────────────────────────────────────────────────────
+create table if not exists public.referrals (
+  id                  uuid primary key default gen_random_uuid(),
+  referrer_id         uuid references auth.users (id) on delete set null,
+  referred_id         uuid not null unique references auth.users (id) on delete cascade,
+  status              text not null default 'pending' check (status in ('pending', 'rewarded', 'rejected')),
+  reason              text not null default '',
+  referrer_days       integer not null default 0,
+  friend_days         integer not null default 0,
+  created_at          timestamptz not null default now(),
+  rewarded_at         timestamptz
+);
+create index if not exists referrals_referrer_idx on public.referrals (referrer_id, created_at desc);
+alter table public.referrals enable row level security;  -- backend only
+
+-- ── student verification codes ──────────────────────────────────────────────
+create table if not exists public.student_verifications (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  email       text not null,
+  code_hash   text not null,
+  attempts    integer not null default 0,
+  expires_at  timestamptz not null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists student_verifications_user_idx on public.student_verifications (user_id, created_at desc);
+alter table public.student_verifications enable row level security;  -- backend only
+alter table public.coupons add column if not exists students_only boolean not null default false;
+
+-- ── password-protected share links ──────────────────────────────────────────
+create table if not exists public.share_links (
+  id             uuid primary key default gen_random_uuid(),
+  token          text not null unique,
+  user_id        uuid not null references auth.users (id) on delete cascade,
+  job_id         text not null,
+  filename       text not null,
+  size           bigint not null default 0,
+  password_hash  text,                          -- null = no password
+  expires_at     timestamptz not null,
+  max_downloads  integer,
+  downloads      integer not null default 0,
+  revoked        boolean not null default false,
+  created_at     timestamptz not null default now()
+);
+create index if not exists share_links_user_idx on public.share_links (user_id, created_at desc);
+alter table public.share_links enable row level security;  -- backend only
+
+-- ── thumbs up / down after a conversion ─────────────────────────────────────
+create table if not exists public.tool_feedback (
+  id          uuid primary key default gen_random_uuid(),
+  tool        text not null,
+  rating      smallint not null check (rating in (-1, 1)),
+  reason      text not null default '',
+  comment     text not null default '',
+  user_id     uuid references auth.users (id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists tool_feedback_tool_idx on public.tool_feedback (tool, created_at desc);
+alter table public.tool_feedback enable row level security;  -- backend only
+-- Yearly plans can show "Save X%" against the plan they're compared with.
+alter table public.plans add column if not exists compare_to text;

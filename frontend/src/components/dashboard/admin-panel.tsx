@@ -30,6 +30,7 @@ import { ADMIN_GROUPS, sectionInfo, useAdminSection } from "./admin/nav";
 import { OverviewDashboard } from "./admin/overview-section";
 import { RevenueSection } from "./admin/revenue-section";
 import { PlansSection } from "./admin/plans-section";
+import { FeedbackSection, InvoicesSection, ReferralsSection, StudentsSection } from "./admin/growth-sections";
 
 function fmtNum(n: number | null | undefined): string {
   return n == null ? "—" : n.toLocaleString();
@@ -603,6 +604,10 @@ export function AdminPanel() {
               {info.key === "plans" && <PlansSection refreshKey={refreshKey} />}
               {info.key === "payments" && <PaymentsSection refreshKey={refreshKey} />}
               {info.key === "coupons" && <CouponsSection refreshKey={refreshKey} />}
+              {info.key === "invoices" && <InvoicesSection refreshKey={refreshKey} />}
+              {info.key === "referrals" && <ReferralsSection refreshKey={refreshKey} />}
+              {info.key === "students" && <StudentsSection refreshKey={refreshKey} />}
+              {info.key === "feedback" && <FeedbackSection refreshKey={refreshKey} />}
               {info.key === "users" && <UsersSection refreshKey={refreshKey} />}
               {info.key === "teams" && <TeamsSection refreshKey={refreshKey} />}
               {info.key === "keys" && <ApiKeysSection refreshKey={refreshKey} />}

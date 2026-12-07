@@ -8,6 +8,8 @@ import { PlansProvider } from "@/providers/plans-provider";
 import { getPlanCatalog } from "@/lib/plan-catalog-server";
 import { PwaRegister } from "@/components/pwa/pwa-register";
 import { CouponCapture } from "@/components/checkout/coupon-capture";
+import { ReferralCapture } from "@/components/checkout/referral-capture";
+import { DropAnywhere } from "@/components/tools/drop-anywhere";
 import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -120,6 +122,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <ConsentBanner />
                 <PwaRegister />
                 <CouponCapture />
+                <ReferralCapture />
+                <DropAnywhere />
               </QueryProvider>
             </PlansProvider>
           </SiteSettingsProvider>

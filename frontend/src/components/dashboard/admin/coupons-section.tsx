@@ -89,6 +89,7 @@ interface FormState {
   emails: string;
   auto_apply: boolean;
   active: boolean;
+  students_only: boolean;
 }
 
 const EMPTY: FormState = {
@@ -106,6 +107,7 @@ const EMPTY: FormState = {
   emails: "",
   auto_apply: false,
   active: true,
+  students_only: false,
 };
 
 function fromRow(c: CouponRow): FormState {
@@ -124,6 +126,7 @@ function fromRow(c: CouponRow): FormState {
     emails: (c.allowed_emails ?? []).join("\n"),
     auto_apply: c.auto_apply,
     active: c.active,
+    students_only: Boolean(c.students_only),
   };
 }
 
@@ -149,6 +152,7 @@ function toInput(f: FormState): CouponInput {
       .filter(Boolean),
     auto_apply: f.auto_apply,
     active: f.active,
+    students_only: f.students_only,
   };
 }
 
@@ -379,6 +383,12 @@ function CouponDialog({
                 label="First-time buyers only"
                 hint="People who have never paid before."
               />
+              <Toggle
+                checked={f.students_only}
+                onChange={(v) => set("students_only", v)}
+                label="Verified students only"
+                hint="For a student discount: switch on “Apply automatically” too. Set up verification in Growth → Students."
+              />
               <Field
                 label="Only these customers (optional)"
                 htmlFor="c-emails"
@@ -566,6 +576,11 @@ export function CouponsSection({ refreshKey }: { refreshKey: number }) {
                 <td className="max-w-[14rem] px-4 py-3">
                   <div className="flex items-center gap-1.5">
                     <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-sm font-semibold text-slate-900">{c.code}</code>
+                    {c.students_only && (
+                      <span title="Verified students only" className="inline-flex items-center rounded-full bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700">
+                        🎓 Students
+                      </span>
+                    )}
                     {c.auto_apply && (
                       <span title="Applied automatically" className="inline-flex items-center gap-0.5 rounded-full bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-700">
                         <Sparkles className="h-3 w-3" /> Auto

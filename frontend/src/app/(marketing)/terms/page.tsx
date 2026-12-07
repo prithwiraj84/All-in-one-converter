@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const UPDATED = "November 28, 2026";
+const UPDATED = "December 8, 2026";
 
 export default async function TermsPage() {
   const [site, plans] = await Promise.all([getSiteSettings(), getPlanCatalog()]);
@@ -69,6 +69,12 @@ export default async function TermsPage() {
         your files <strong>only</strong> to perform the task you request, after which they are deleted automatically (
         {retention}). You are solely responsible for the files you submit and for keeping your own backups.
       </P>
+      <P>
+        <strong>Sharing and importing.</strong> When you create a share link, anyone who has the link (and the password,
+        if you set one) can download that file until the link expires, reaches its download limit or you turn it off.
+        You are responsible for what you share and with whom. Only import files — from a link, Google Drive or Dropbox —
+        that you have the right to use.
+      </P>
 
       <H2>5. Plans, billing &amp; refunds</H2>
       <UL>
@@ -78,9 +84,20 @@ export default async function TermsPage() {
           (file size, daily tasks, storage, retention) apply per plan.
         </li>
         <li>
-          <strong>Payments</strong> are processed securely by Razorpay. Paid plans are currently a{" "}
-          <strong>one-time purchase that grants the plan {period}</strong> and do not auto-renew; you may renew at
-          any time.
+          <strong>Payments</strong> are processed securely by Razorpay. You can pay once — a{" "}
+          <strong>one-time purchase that grants the plan {period}</strong>, which does not renew — and renew any time.
+        </li>
+        <li>
+          <strong>Auto-renew (where offered).</strong> If you choose “Renew automatically”, you authorise us, through
+          Razorpay (for example UPI AutoPay or your card), to charge the plan&apos;s price at the start of each period until
+          you turn it off. You&apos;ll be notified before each charge as required by RBI rules. Turn it off anytime in
+          Settings: no further charges are made and your plan stays active until the end of the period already paid for.
+          Coupons and discounts apply to one-time payments only.
+        </li>
+        <li>
+          <strong>Invoices.</strong> An invoice is issued for every payment and can be downloaded from Settings. If you
+          need a GST invoice in your business&apos;s name, add your GSTIN and details in Settings before you pay — issued
+          invoices can&apos;t be changed.
         </li>
         <li>
           <strong>Refunds.</strong> Because the Service is delivered immediately, payments are generally non-refundable
@@ -101,6 +118,19 @@ export default async function TermsPage() {
         <li>
           We keep records of payments (never card details) as required by tax and accounting law, including after an
           account is deleted.
+        </li>
+        <li>
+          <strong>Referral rewards.</strong> When the referral program is running, you and a friend you invite may each
+          receive free days of a plan, as described in your dashboard. Invite links work only for genuinely new accounts;
+          self-referrals, duplicate or fake accounts and other abuse don&apos;t qualify, and we may withhold or remove
+          rewards and suspend accounts involved. Rewards have no cash value and can&apos;t be transferred. We may change or
+          end the program at any time; rewards already given are not affected.
+        </li>
+        <li>
+          <strong>Student discount.</strong> Where offered, it requires verifying an email address issued by a school,
+          college or university that you currently use. Verification lasts for the period shown and must then be repeated.
+          One student email can be used for one account only. We may revoke the discount if verification was obtained
+          improperly or you are no longer a student.
         </li>
         <li>Prices and plan features may change; changes apply to future purchases.</li>
       </UL>

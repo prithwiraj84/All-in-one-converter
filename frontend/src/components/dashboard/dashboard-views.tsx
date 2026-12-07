@@ -36,6 +36,10 @@ import type { ReactNode } from "react";
 import { RefreshButton, DeleteFileButton } from "./dashboard-actions";
 import { UpgradeButton } from "@/components/upgrade-button";
 import { FeaturedUpgradeButton } from "@/components/featured-upgrade";
+import { ShareButton } from "@/components/tools/share-dialog";
+import { FavoriteTools } from "./favorite-tools";
+import { MyShareLinks } from "./share-links";
+import { AccountCards } from "./account-cards";
 import { subscriptionStatus } from "@/lib/subscription";
 
 /* ── Shared primitives ──────────────────────────────────────────── */
@@ -224,11 +228,14 @@ function FileRow({ file }: { file: DashFile }) {
         {expired || !href ? (
           <Badge variant="muted">Expired</Badge>
         ) : (
-          <Button asChild variant="outline" size="sm">
-            <a href={href} download={file.filename} rel="noopener">
-              <Download className="h-3.5 w-3.5" /> Download
-            </a>
-          </Button>
+          <>
+            <ShareButton downloadUrl={file.storage_path!} filename={file.filename} />
+            <Button asChild variant="outline" size="sm">
+              <a href={href} download={file.filename} rel="noopener">
+                <Download className="h-3.5 w-3.5" /> Download
+              </a>
+            </Button>
+          </>
         )}
         <DeleteFileButton fileId={file.id} filename={file.filename} />
       </div>
@@ -304,6 +311,8 @@ export function DashboardOverview({ data }: { data: DashboardData }) {
           }
         />
       </section>
+
+      <FavoriteTools recentSlugs={data.conversions.map((c) => c.tool)} />
 
       <section className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
@@ -424,6 +433,7 @@ export function FilesView({ data }: { data: DashboardData }) {
           )}
         </CardContent>
       </Card>
+      <MyShareLinks />
     </div>
   );
 }
@@ -574,6 +584,8 @@ export function SettingsView({ data }: { data: DashboardData }) {
           )}
         </CardContent>
       </Card>
+
+      <AccountCards />
 
       {/* Session */}
       <Card>

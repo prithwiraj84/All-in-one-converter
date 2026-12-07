@@ -71,6 +71,7 @@ interface PlanForm {
   visible: boolean;
   purchasable: boolean;
   features: string[];
+  compare_to: string;
 }
 
 const PERIODS = [
@@ -130,6 +131,7 @@ function fromPlan(p: AdminPlan | null): PlanForm {
     visible: base.visible,
     purchasable: base.key === FREE_PLAN ? false : base.purchasable,
     features: [...base.features],
+    compare_to: base.compare_to ?? "",
   };
 }
 
@@ -153,6 +155,7 @@ function toInput(f: PlanForm, sortOrder: number): PlanInput {
     visible: f.visible,
     purchasable: price > 0 && f.purchasable,
     sort_order: sortOrder,
+    compare_to: f.compare_to || null,
   };
 }
 
@@ -296,6 +299,7 @@ function PlanDialog({
   source,
   serverMaxMb,
   nextOrder,
+  allPlans,
   onOpenChange,
   onSaved,
 }: {
@@ -303,6 +307,7 @@ function PlanDialog({
   mode: "create" | "edit";
   source: AdminPlan | null;
   serverMaxMb: number;
+  allPlans: AdminPlan[];
   nextOrder: number;
   onOpenChange: (o: boolean) => void;
   onSaved: () => void;
@@ -490,6 +495,25 @@ function PlanDialog({
                     </Field>
                   </div>
                 </Section>
+
+                {!isFree && (
+                  <Field
+                    label="Compare with (optional)"
+                    htmlFor="p-compare"
+                    hint="Shows “Save X%” on the pricing page — e.g. link a yearly plan to its monthly version. Plans of a year or longer appear under the Yearly tab."
+                  >
+                    <Select id="p-compare" value={f.compare_to} onChange={(e) => set("compare_to", e.target.value)}>
+                      <option value="">No comparison</option>
+                      {allPlans
+                        .filter((p) => p.key !== f.key && p.price > 0)
+                        .map((p) => (
+                          <option key={p.key} value={p.key}>
+                            {p.name} — {formatRupees(p.price)} / {periodLabel(p.period_days)}
+                          </option>
+                        ))}
+                    </Select>
+                  </Field>
+                )}
 
                 <Section title="Limits" hint="Apply to everyone on this plan as soon as you save.">
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -844,6 +868,7 @@ export function PlansSection({ refreshKey }: { refreshKey: number }) {
         source={dialog?.source ?? null}
         serverMaxMb={data?.server_max_upload_mb ?? 1024}
         nextOrder={plans.length}
+        allPlans={plans}
         onOpenChange={(o) => !o && setDialog(null)}
         onSaved={reload}
       />

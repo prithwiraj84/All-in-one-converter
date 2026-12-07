@@ -3,6 +3,19 @@ import type { JobResult } from "./types";
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
 
+/** One readable sentence from a FastAPI error body. `detail` is a string for
+ * our own errors and a list of field errors when validation fails (HTTP 422). */
+export function errorText(body: unknown): string | null {
+  const d = (body as { detail?: unknown } | null)?.detail;
+  if (typeof d === "string") return d || null;
+  if (Array.isArray(d) && d.length) {
+    const msg = (d[0] as { msg?: unknown } | null)?.msg;
+    if (typeof msg === "string" && msg) return msg.replace(/^Value error, /, "");
+    return "Some details aren't valid — please check and try again.";
+  }
+  return null;
+}
+
 export interface RunToolArgs {
   endpoint: string;
   files: File[];
@@ -71,9 +84,7 @@ export function runTool({
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve(body as JobResult);
       } else {
-        const detail =
-          (body as { detail?: string })?.detail || `Request failed (${xhr.status})`;
-        reject(new Error(detail));
+        reject(new Error(errorText(body) || `Request failed (${xhr.status})`));
       }
     };
 

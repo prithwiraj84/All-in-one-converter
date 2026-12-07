@@ -1,4 +1,4 @@
-import { API_BASE } from "./api";
+import { API_BASE, errorText } from "./api";
 
 export interface CreateOrderResponse {
   order_id: string;
@@ -19,8 +19,7 @@ export interface RazorpayResult {
 
 async function detail(res: Response, fallback: string): Promise<string> {
   try {
-    const body = (await res.json()) as { detail?: string };
-    return body.detail || fallback;
+    return errorText(await res.json()) || fallback;
   } catch {
     return fallback;
   }
@@ -28,6 +27,8 @@ async function detail(res: Response, fallback: string): Promise<string> {
 
 export interface PaymentConfig {
   enabled: boolean;
+  /** Auto-renewing plans (Razorpay Subscriptions) are switched on. */
+  subscriptions?: boolean;
   plans?: Record<string, { amount: number; period_days: number }>;
   /** Backend opted into free test upgrades (PAYMENTS_DEV_MODE, no Razorpay keys). */
   dev_mode?: boolean;

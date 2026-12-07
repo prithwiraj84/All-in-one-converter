@@ -29,7 +29,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from pydantic import BaseModel
 
 from app.config import settings
-from app.core import coupons, email as email_mod, plans, supa
+from app.core import admin_store as store, coupons, email as email_mod, invoices, plans, referrals, supa
+from app.core.errors import AdminStoreError
 from app.core.quota import require_user
 
 logger = logging.getLogger("aio.payments")
@@ -38,6 +39,9 @@ router = APIRouter(prefix="/api/payments", tags=["payments"])
 _RZP_API = "https://api.razorpay.com/v1"
 # Subscribe the Razorpay webhook to these; duplicates are deduped by the ledger.
 _WEBHOOK_EVENTS = ("payment.authorized", "payment.captured", "order.paid")
+# Auto-renewing plans (Razorpay Subscriptions). `charged` = a renewal was paid.
+_SUBSCRIPTION_EVENTS = ("subscription.charged", "subscription.cancelled", "subscription.completed",
+                        "subscription.halted")
 
 
 class CreateOrderIn(BaseModel):
@@ -179,6 +183,12 @@ async def _fulfil(paid: dict) -> tuple[str, bool]:
         raise
     if paid.get("coupon_code"):
         await coupons.record_redemption(paid)
+    if int(paid.get("amount") or 0) > 0:
+        await invoices.issue_quietly({
+            "id": paid["payment_id"], "user_id": paid["user_id"], "plan": paid["plan"], "amount": paid["amount"],
+            "currency": paid["currency"], "created_at": paid["paid_at"].isoformat(),
+        })
+        await referrals.on_first_purchase(paid["user_id"])
     return until, True
 
 
@@ -205,6 +215,8 @@ async def config() -> dict:
     }
     return {
         "enabled": settings.razorpay_enabled,
+        # Auto-renew is offered for plans whose period Razorpay can bill.
+        "subscriptions": _subscriptions_on(),
         "dev_mode": _dev_mode(),
         "key_id": settings.razorpay_key_id,
         "currency": settings.razorpay_currency,
@@ -365,6 +377,228 @@ async def dev_upgrade(body: CreateOrderIn, background: BackgroundTasks, user: di
     return {"plan": body.plan, "until": until, "dev": True}
 
 
+# ── Auto-renewing plans (Razorpay Subscriptions / UPI AutoPay) ───────
+def _subscriptions_on() -> bool:
+    return settings.razorpay_enabled and settings.razorpay_subscriptions
+
+
+def billing_period(days: int) -> tuple[str, int] | None:
+    """Razorpay (period, interval) for a plan length in days, or None."""
+    if days in (365, 366):
+        return "yearly", 1
+    if days in (28, 29, 30, 31):
+        return "monthly", 1
+    if days % 30 == 0 and days // 30 <= 12:
+        return "monthly", days // 30
+    if days % 7 == 0:
+        return "weekly", days // 7
+    if days >= 7:
+        return "daily", days
+    return None
+
+
+def _cycles(days: int) -> int:
+    """Billing cycles in ~5 years (Razorpay needs a total count)."""
+    return max(1, min(100, (5 * 365) // max(days, 1)))
+
+
+async def _rzp_plan_id(plan: dict) -> str:
+    """The Razorpay plan for this plan + price + period (created once, reused)."""
+    key = f"{plan['key']}:{plan['price']}:{plan['period_days']}"
+    rows = await store._select("razorpay_plans", {"key": f"eq.{key}", "select": "rzp_plan_id", "limit": "1"})
+    if rows:
+        return rows[0]["rzp_plan_id"]
+    period, interval = billing_period(plan["period_days"])  # type: ignore[misc]
+    created = await _rzp("POST", "/plans", json={
+        "period": period, "interval": interval,
+        "item": {"name": f"{plan['name']} plan", "amount": plan["price"], "currency": settings.razorpay_currency,
+                 "description": f"{plan['name']} — renews every {plan['period_days']} days"},
+        "notes": {"plan": plan["key"]},
+    })
+    await store._request(
+        "POST", "/rest/v1/razorpay_plans", json={"key": key, "rzp_plan_id": created["id"]},
+        params={"on_conflict": "key"}, prefer="resolution=ignore-duplicates,return=minimal",
+    )
+    return created["id"]
+
+
+async def _my_subscription(user_id: str) -> dict | None:
+    rows = await store._select(
+        "subscriptions",
+        {"user_id": f"eq.{user_id}", "select": "plan,status,current_period_end,razorpay_subscription_id,auto_renew",
+         "limit": "1"},
+    )
+    return rows[0] if rows else None
+
+
+class SubscribeIn(BaseModel):
+    plan: str
+
+
+class SubscribeVerifyIn(BaseModel):
+    razorpay_payment_id: str
+    razorpay_subscription_id: str
+    razorpay_signature: str
+
+
+@router.post("/subscribe")
+async def subscribe(body: SubscribeIn, user: dict = Depends(require_user)) -> dict:
+    """Start an auto-renewing plan: Razorpay Checkout then asks for a card or a
+    UPI AutoPay mandate and charges the first period straight away."""
+    if not _subscriptions_on():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Auto-renew isn't available right now.")
+    await _check_plan_choice(user, body.plan)
+    plan = plans.get(body.plan)
+    if not plan or not billing_period(plan["period_days"]):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This plan can't renew automatically.")
+    current = await _my_subscription(user["id"])
+    if current and current.get("auto_renew") and current.get("razorpay_subscription_id"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Auto-renew is already on for your account. Turn it off first to switch plans.")
+    try:
+        sub = await _rzp("POST", "/subscriptions", json={
+            "plan_id": await _rzp_plan_id(plan),
+            "total_count": _cycles(plan["period_days"]),
+            "quantity": 1,
+            "customer_notify": 1,
+            "notes": {"user_id": user["id"], "plan": plan["key"]},
+        })
+    except httpx.HTTPError as exc:
+        logger.warning("razorpay subscription create failed", exc_info=True)
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Could not start auto-renew. Please try again.") from exc
+    return {
+        "subscription_id": sub["id"],
+        "key_id": settings.razorpay_key_id,
+        "plan": plan["key"],
+        "amount": plan["price"],
+        "currency": settings.razorpay_currency,
+        "period_days": plan["period_days"],
+        "email": user.get("email"),
+    }
+
+
+def _verify_subscription_signature(payment_id: str, subscription_id: str, signature: str) -> bool:
+    secret = (settings.razorpay_key_secret or "").encode()
+    expected = hmac.new(secret, f"{payment_id}|{subscription_id}".encode(), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature or "")
+
+
+async def _settle_subscription_payment(payment_id: str, sub: dict) -> dict | None:
+    """A paid charge on one of our subscriptions → fulfilment details."""
+    notes = sub.get("notes") if isinstance(sub.get("notes"), dict) else {}
+    user_id, plan = notes.get("user_id"), notes.get("plan")
+    if not user_id or not plans.exists(plan):
+        return None
+    payment = await _rzp("GET", f"/payments/{payment_id}")
+    if payment.get("status") == "authorized":
+        payment = await _rzp("POST", f"/payments/{payment_id}/capture",
+                             json={"amount": payment["amount"], "currency": payment["currency"]})
+    if payment.get("status") != "captured" or int(payment.get("amount") or 0) <= 0:
+        return None
+    ts = payment.get("created_at")
+    return {
+        "payment_id": payment_id,
+        "order_id": sub["id"],
+        "user_id": user_id,
+        "plan": plan,
+        "amount": payment["amount"],
+        "currency": payment["currency"],
+        "paid_at": datetime.fromtimestamp(ts, timezone.utc) if ts else datetime.now(timezone.utc),
+    }
+
+
+async def _mark_subscription(user_id: str, plan: str, sub_id: str, auto_renew: bool, status_: str = "active") -> None:
+    try:
+        await store._request(
+            "POST", "/rest/v1/subscriptions", params={"on_conflict": "user_id"},
+            json={"user_id": user_id, "plan": plan, "status": status_, "razorpay_subscription_id": sub_id,
+                  "auto_renew": auto_renew},
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+    except AdminStoreError:
+        logger.warning("could not save subscription %s for %s", sub_id, user_id, exc_info=True)
+
+
+@router.post("/subscribe/verify")
+async def subscribe_verify(body: SubscribeVerifyIn, background: BackgroundTasks, user: dict = Depends(require_user)) -> dict:
+    if not _subscriptions_on():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Auto-renew isn't available right now.")
+    if not _verify_subscription_signature(body.razorpay_payment_id, body.razorpay_subscription_id, body.razorpay_signature):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Payment verification failed.")
+    await plans.load()
+    try:
+        sub = await _rzp("GET", f"/subscriptions/{body.razorpay_subscription_id}")
+        paid = await _settle_subscription_payment(body.razorpay_payment_id, sub)
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            "We couldn't confirm the payment with Razorpay yet. If you were charged, your plan will be activated shortly.",
+        ) from exc
+    if paid is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This payment hasn't been completed.")
+    if paid["user_id"] != user["id"]:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This subscription belongs to a different account.")
+    until, fresh = await _fulfil(paid)
+    await _mark_subscription(user["id"], paid["plan"], sub["id"], True)
+    if fresh:
+        background.add_task(email_mod.send_purchase_thankyou, user.get("email"), paid["plan"], until,
+                            amount=paid["amount"], currency=paid["currency"], order_id=sub["id"])
+    return {"plan": paid["plan"], "until": until, "auto_renew": True}
+
+
+@router.get("/subscription")
+async def my_subscription(user: dict = Depends(require_user)) -> dict:
+    await plans.load()
+    sub = await _my_subscription(user["id"])
+    on = bool(sub and sub.get("auto_renew") and sub.get("razorpay_subscription_id"))
+    return {
+        "auto_renew": on,
+        "plan": sub.get("plan") if sub else None,
+        "plan_name": plans.name(sub.get("plan")) if sub else None,
+        "renews_on": (await supa.get_pro_until(user["id"])) if on else None,
+        "available": _subscriptions_on(),
+    }
+
+
+@router.post("/subscription/cancel")
+async def cancel_subscription(user: dict = Depends(require_user)) -> dict:
+    """Turn auto-renew off. The plan stays until the end of the paid period."""
+    sub = await _my_subscription(user["id"])
+    if not sub or not sub.get("auto_renew") or not sub.get("razorpay_subscription_id"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Auto-renew isn't on for your account.")
+    try:
+        await _rzp("POST", f"/subscriptions/{sub['razorpay_subscription_id']}/cancel", json={"cancel_at_cycle_end": 1})
+    except httpx.HTTPStatusError as exc:
+        # Already cancelled / completed on Razorpay's side: still turn it off here.
+        if exc.response is None or exc.response.status_code >= 500:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't reach Razorpay. Please try again.") from exc
+    await _mark_subscription(user["id"], sub.get("plan") or "free", sub["razorpay_subscription_id"], False, "canceled")
+    return {"auto_renew": False, "active_until": await supa.get_pro_until(user["id"])}
+
+
+async def _subscription_event(event: dict, background: BackgroundTasks) -> None:
+    payload = event.get("payload") or {}
+    sub = (payload.get("subscription") or {}).get("entity") or {}
+    notes = sub.get("notes") if isinstance(sub.get("notes"), dict) else {}
+    user_id = notes.get("user_id")
+    if not sub.get("id") or not user_id:
+        return
+    await plans.load()
+    if event["event"] == "subscription.charged":
+        payment_id = ((payload.get("payment") or {}).get("entity") or {}).get("id")
+        if not payment_id:
+            return
+        paid = await _settle_subscription_payment(payment_id, sub)
+        if paid:
+            until, fresh = await _fulfil(paid)
+            await _mark_subscription(user_id, paid["plan"], sub["id"], True)
+            if fresh:
+                background.add_task(_notify_purchase, user_id, paid["plan"], until, paid["amount"], sub["id"])
+        return
+    # cancelled / completed / halted (renewal payments kept failing): stop auto-renew.
+    await _mark_subscription(user_id, notes.get("plan") or "free", sub["id"], False,
+                             "past_due" if event["event"] == "subscription.halted" else "canceled")
+
+
 @router.post("/webhook")
 async def webhook(request: Request, background: BackgroundTasks) -> dict:
     """Server-side confirmation (configure in the Razorpay dashboard)."""
@@ -378,6 +612,13 @@ async def webhook(request: Request, background: BackgroundTasks) -> dict:
     except Exception:  # noqa: BLE001
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid payload.")
 
+    if event.get("event") in _SUBSCRIPTION_EVENTS:
+        try:
+            await _subscription_event(event, background)
+        except Exception as exc:  # noqa: BLE001 - non-2xx → Razorpay retries
+            logger.warning("subscription webhook failed", exc_info=True)
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Fulfilment failed; retry later.") from exc
+        return {"ok": True}
     if event.get("event") not in _WEBHOOK_EVENTS:
         return {"ok": True}
     payment_id = (((event.get("payload") or {}).get("payment") or {}).get("entity") or {}).get("id")

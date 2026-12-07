@@ -64,9 +64,9 @@ def matches(row: dict, col: str, expr: str) -> bool:
         else:
             a, b = _cmp_key(val, arg)
             ok = {"gt": a > b, "gte": a >= b, "lt": a < b, "lte": a <= b}[op]
-    elif op == "ilike":
+    elif op in ("ilike", "like"):
         pat = re.escape(arg.strip('"')).replace(r"\*", ".*")
-        ok = bool(re.fullmatch(pat, str(val or ""), re.I))
+        ok = bool(re.fullmatch(pat, str(val or ""), re.I if op == "ilike" else 0))
     else:
         raise AssertionError(f"unsupported filter {col}={expr}")
     return not ok if neg else ok
@@ -78,6 +78,13 @@ class FakeRest:
         self.unique = unique or {}
         self.calls: list[tuple] = []
         self.missing: set[str] = set()  # tables that "don't exist" (PGRST205)
+        self.rpc: dict = {"next_invoice_seq": self._next_seq}
+        self.counters: dict[str, int] = {}
+
+    def _next_seq(self, body):
+        fy = body["p_fy"]
+        self.counters[fy] = self.counters.get(fy, 0) + 1
+        return self.counters[fy]
 
     def _rows(self, table, params):
         rows = self.tables.get(table, [])
@@ -94,7 +101,9 @@ class FakeRest:
         params = params or {}
         self.calls.append((method, path, params, json))
         body: object = []
-        if path.startswith("/rest/v1/"):
+        if path.startswith("/rest/v1/rpc/"):
+            body = self.rpc[path.removeprefix("/rest/v1/rpc/")](json)
+        elif path.startswith("/rest/v1/"):
             table = path.removeprefix("/rest/v1/")
             if table in self.missing:
                 raise AdminStoreError(f"Could not find the table 'public.{table}' — re-run supabase/schema.sql to create it.", 404)
@@ -103,15 +112,21 @@ class FakeRest:
                 body = self._rows(table, params)
             elif method == "POST":
                 new = json if isinstance(json, list) else [json]
-                key = self.unique.get(table)
+                key = params.get("on_conflict") or self.unique.get(table)
                 out = []
                 for row in new:
-                    if key and any(r.get(key) == row.get(key) for r in store):
+                    existing = next((r for r in store if key and r.get(key) == row.get(key)), None)
+                    if existing is not None:
                         if prefer and "ignore-duplicates" in prefer:
+                            continue
+                        if prefer and "merge-duplicates" in prefer:  # upsert
+                            existing.update(row)
+                            out.append(existing)
                             continue
                         raise AdminStoreError("duplicate key value violates unique constraint", 409)
                     row = {**row}
                     row.setdefault("id", f"id-{len(store) + 1}")
+                    row.setdefault("created_at", datetime.now().astimezone().isoformat())
                     store.append(row)
                     out.append(row)
                 body = out

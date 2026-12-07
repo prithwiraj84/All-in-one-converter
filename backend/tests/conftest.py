@@ -3,7 +3,7 @@ import uuid
 import pytest
 
 from app.config import settings
-from app.core import plans, supa
+from app.core import app_settings, plans, supa
 from app.core.security import RateLimitMiddleware
 
 
@@ -20,8 +20,10 @@ def _own_rate_limit_bucket(monkeypatch):
 def _fresh_plan_catalog():
     """Each test starts from the built-in plans (no cache carried between tests)."""
     plans.reset()
+    app_settings.reset()
     yield
     plans.reset()
+    app_settings.reset()
 
 
 ADMIN_ID = "11111111-1111-4111-8111-111111111111"

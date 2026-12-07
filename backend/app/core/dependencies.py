@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import shutil
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from app.config import settings
 from app.core.security import scan_for_malware, validate_upload
 from app.core.storage import job_dir, new_job_id, save_upload
-from app.core import plans
+from app.core import notify, plans
 from app.core.quota import current_quota, fmt_bytes, guess_mime, retention_minutes_for
 from app.core import cache, jobs_store, object_storage, progress, qstash, supa, tasks
 from app.schemas.jobs import JobResult
@@ -89,6 +90,7 @@ async def run_job(
     # enforce_quota set the context (plan, API-key flags, tool for attribution).
     ctx = current_quota()
     api_status = 200
+    started = time.monotonic()
     try:
         for f in files:
             validate_upload(f, allowed_exts=allowed_exts)
@@ -205,6 +207,9 @@ async def run_job(
                 )
             except Exception:  # noqa: BLE001 - history must never break a job
                 pass
+            # A long job: the user may have left the page — email them (opt-out in Settings).
+            if not ctx.via_api_key and 0 < settings.notify_after_seconds <= time.monotonic() - started:
+                notify.job_ready_bg(ctx.user_id, ctx.tool or result.tool, result.output_filename, retention)
 
         return result
     except HTTPException as exc:

@@ -494,3 +494,64 @@ async def send_expiry_reminder(to_email: str, plan: str, until_iso: str | None, 
         + f".\nRenew to keep your benefits: {_app()}/dashboard?tab=settings"
     )
     return await _deliver(to_email, f"Your {label} plan expires {when}", html, text)
+
+
+# ── Job finished / student code / referral reward ───────────────────
+async def send_job_ready(to_email: str, tool_label: str, filename: str | None, kept_for: str) -> bool:
+    """A long conversion finished after the user may have left the page."""
+    name = escape(filename or "Your file")
+    hero = _hero(
+        "✅",
+        "Your file is ready",
+        f"<strong>{name}</strong> finished processing with <strong>{escape(tool_label)}</strong>. "
+        f"Download it from your dashboard within <strong>{escape(kept_for)}</strong> — after that it's "
+        "deleted automatically for your privacy.",
+    )
+    cta = _cta_block("Open my files", f"{_app()}/dashboard?tab=files", "Signed in on this device? It's one click.")
+    html = _page(
+        preheader=f"{filename or 'Your file'} is ready to download.",
+        plan_badge="READY",
+        inner=hero + cta + _help_block(),
+        footer_reason="You are receiving this because a long conversion finished. Turn these emails off in Settings.",
+    )
+    text = f"Your file {filename or ''} is ready. Download it within {kept_for}: {_app()}/dashboard?tab=files"
+    return await _deliver(to_email, "Your file is ready to download", html, text)
+
+
+async def send_student_code(to_email: str, code: str, minutes: int) -> bool:
+    hero = _hero(
+        "\U0001F393",
+        "Verify your student email",
+        f"Enter this code on the website to confirm you're a student. It expires in {minutes} minutes."
+        f"<div style='margin:22px 0 4px;font-size:32px;font-weight:800;letter-spacing:8px;color:#0f172a'>{escape(code)}</div>",
+    )
+    html = _page(
+        preheader=f"Your verification code is {code}",
+        plan_badge="STUDENT",
+        inner=hero + _help_block(),
+        footer_reason="You are receiving this because someone asked to verify this address as a student email. "
+        "If it wasn't you, ignore this email.",
+    )
+    text = f"Your student verification code is {code}. It expires in {minutes} minutes."
+    return await _deliver(to_email, f"{code} is your student verification code", html, text)
+
+
+async def send_referral_reward(to_email: str, days: int, plan_label: str, friend: bool) -> bool:
+    if friend:
+        heading, intro = "You've got a welcome gift \U0001F381", (
+            f"Thanks for joining through a friend's invite — enjoy <strong>{days} days of {escape(plan_label)}</strong>, on us."
+        )
+    else:
+        heading, intro = "Your friend joined \U0001F389", (
+            f"Someone signed up with your invite link, so you've earned <strong>{days} days of {escape(plan_label)}</strong>. "
+            "Keep sharing to earn more."
+        )
+    hero = _hero("\U0001F381", heading, intro)
+    cta = _cta_block("Go to my dashboard", f"{_app()}/dashboard", "Your extra days are already active.")
+    html = _page(
+        preheader=f"{days} days of {plan_label} added to your account.",
+        plan_badge="REWARD",
+        inner=hero + cta + _help_block(),
+        footer_reason="You are receiving this because of our referral program.",
+    )
+    return await _deliver(to_email, f"{days} days of {plan_label} added to your account", html, f"{days} days of {plan_label} added.")

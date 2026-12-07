@@ -142,6 +142,14 @@ class Settings(BaseSettings):
     razorpay_business_amount: int = 49900  # ₹499
     pro_period_days: int = 30
     business_period_days: int = 30  # ₹499/month, as shown on the pricing page
+    # Auto-renewing plans through Razorpay Subscriptions (UPI AutoPay, cards).
+    # Turn on only after enabling Subscriptions in your Razorpay dashboard.
+    razorpay_subscriptions: bool = False
+
+    # Email the user when a conversion took at least this long (they may have
+    # left the page). 0 turns it off. Users can opt out in Settings.
+    notify_after_seconds: int = 90
+
     # Optional: import AdSense earnings into Admin Panel → Revenue (otherwise ad
     # revenue is entered by hand). Needs the AdSense Management API enabled and
     # an OAuth refresh token with the adsense.readonly scope — see DEPLOYMENT.md.

@@ -16,11 +16,12 @@ import re
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
-from app.core import admin_store, coupons, logbuffer, plans, revenue, supa
+from app.core import admin_store, app_settings, coupons, invoices, logbuffer, plans, referrals, revenue, students, supa
 from app.core.quota import require_admin
 from app.core.sysstats import system_stats
 from app.services import site_icon_service
@@ -359,6 +360,7 @@ class CouponIn(BaseModel):
     allowed_emails: list[str] = Field(default_factory=list, max_length=500)
     auto_apply: bool = False
     active: bool = True
+    students_only: bool = False
 
     @field_validator("code")
     @classmethod
@@ -440,6 +442,7 @@ class CouponPatch(BaseModel):
     allowed_emails: list[str] | None = None
     auto_apply: bool | None = None
     active: bool | None = None
+    students_only: bool | None = None
 
 
 @router.get("/coupons")
@@ -525,6 +528,7 @@ class PlanIn(BaseModel):
     visible: bool = True
     purchasable: bool = True
     sort_order: int = Field(0, ge=0, le=1000)
+    compare_to: str | None = None  # plan to compare with for a "Save X%" badge
 
     @field_validator("key")
     @classmethod
@@ -582,6 +586,7 @@ class PlanPatch(BaseModel):
     visible: bool | None = None
     purchasable: bool | None = None
     sort_order: int | None = None
+    compare_to: str | None = None
 
 
 class ReorderIn(BaseModel):
@@ -623,6 +628,8 @@ async def update_plan(key: str, body: PlanPatch, admin: dict = Depends(require_a
     merged = PlanIn(**{**{k: current[k] for k in PlanIn.model_fields if k in current and k != "key"}, **changes})
     if key == plans.FREE and merged.price:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The Free plan must stay free (price ₹0).")
+    if merged.compare_to and (merged.compare_to == key or not plans.exists(merged.compare_to)):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Compare with: pick another existing plan.")
     plan = await plans.admin_update(key, merged.to_row())
     _audit(admin, f"updated plan {key}: {', '.join(sorted(changes)) or 'no changes'}")
     return plan
@@ -726,6 +733,216 @@ async def sync_ad_revenue(admin: dict = Depends(require_admin)) -> dict:
     written = await revenue.sync_adsense(days=90)
     _audit(admin, f"imported {written} day(s) of AdSense earnings")
     return {"imported": written}
+
+
+# ── Invoices & GST (seller details) ─────────────────────────────────
+class BillingSettingsIn(BaseModel):
+    legal_name: str = Field("", max_length=120)
+    address: str = Field("", max_length=300)
+    state: str = Field("", max_length=2)
+    gstin: str = Field("", max_length=15)
+    pan: str = Field("", max_length=10)
+    sac: str = Field("", max_length=8)
+    gst_rate: float = Field(18.0, ge=0, le=28)
+    invoice_prefix: str = Field("INV", min_length=1, max_length=12)
+    email: str = Field("", max_length=254)
+    phone: str = Field("", max_length=20)
+
+    @field_validator("legal_name", "address", "email", "phone")
+    @classmethod
+    def _trim(cls, v: str) -> str:
+        return v.strip()
+
+    @field_validator("gstin", "pan")
+    @classmethod
+    def _upper(cls, v: str) -> str:
+        return v.strip().upper()
+
+    @field_validator("invoice_prefix")
+    @classmethod
+    def _prefix(cls, v: str) -> str:
+        v = v.strip().upper()
+        if not re.fullmatch(r"[A-Z0-9-]{1,12}", v):
+            raise ValueError("Invoice prefix: letters, numbers and - only (e.g. AIO).")
+        return v
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "BillingSettingsIn":
+        if self.state and self.state not in invoices.STATES:
+            raise ValueError("Choose your state from the list.")
+        if self.gstin:
+            if not invoices.gstin_valid(self.gstin):
+                raise ValueError("That GSTIN isn't valid — check the 15 characters.")
+            self.state = self.state or self.gstin[:2]
+            if self.gstin[:2] != self.state:
+                raise ValueError("The GSTIN belongs to a different state than the one selected.")
+            if not re.fullmatch(r"\d{4,8}", self.sac):
+                raise ValueError("With a GSTIN, enter the SAC code for your service (ask your CA).")
+        if self.pan and not re.fullmatch(r"[A-Z]{5}\d{4}[A-Z]", self.pan):
+            raise ValueError("That PAN isn't valid.")
+        if self.email and not _EMAIL.match(self.email):
+            raise ValueError("Enter a valid billing email.")
+        return self
+
+
+@router.get("/settings/billing")
+async def get_billing_settings(_: dict = Depends(require_admin)) -> dict:
+    return {"settings": await app_settings.get("billing"), "states": invoices.STATES}
+
+
+@router.put("/settings/billing")
+async def save_billing_settings(body: BillingSettingsIn, admin: dict = Depends(require_admin)) -> dict:
+    saved = await app_settings.save("billing", body.model_dump())
+    _audit(admin, "updated invoice / GST details")
+    return {"settings": saved, "states": invoices.STATES}
+
+
+@router.get("/invoices")
+async def list_invoices(_: dict = Depends(require_admin), limit: int = 200) -> dict:
+    rows = await admin_store._select(
+        "invoices",
+        {"select": "number,payment_id,user_id,issued_at,buyer,plan,amount,taxable,cgst,sgst,igst,gst_rate,currency",
+         "order": "issued_at.desc", "limit": str(min(max(limit, 1), 1000))},
+    )
+    return {"invoices": rows, "ready": bool(await invoices.seller_ready())}
+
+
+@router.get("/invoices/{payment_id}/pdf")
+async def invoice_pdf(payment_id: str, _: dict = Depends(require_admin)) -> Response:
+    pays = await admin_store._select("payments", {"id": f"eq.{payment_id}", "select": "*", "limit": "1"})
+    if not pays:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Payment not found.")
+    inv = await invoices.create_for_payment(pays[0])
+    if not inv:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Fill in your business details in Invoices & GST first.")
+    pdf = await run_in_threadpool(invoices.render_pdf, inv)
+    name = inv["number"].replace("/", "-") + ".pdf"
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.get("/subscriptions")
+async def list_auto_renew(_: dict = Depends(require_admin)) -> dict:
+    rows = await admin_store._select(
+        "subscriptions",
+        {"razorpay_subscription_id": "not.is.null",
+         "select": "user_id,plan,status,current_period_end,razorpay_subscription_id,auto_renew,created_at",
+         "order": "created_at.desc", "limit": "1000"},
+    )
+    return {"subscriptions": await admin_store._with_emails(rows)}
+
+
+# ── Referrals ───────────────────────────────────────────────────────
+class ReferralSettingsIn(BaseModel):
+    enabled: bool = False
+    reward_plan: str = "pro"
+    friend_days: int = Field(7, ge=0, le=365)
+    referrer_days: int = Field(7, ge=0, le=365)
+    trigger: str = "signup"
+    monthly_cap: int = Field(10, ge=0, le=1000)
+    max_account_age_hours: int = Field(72, ge=1, le=720)
+
+    @field_validator("trigger")
+    @classmethod
+    def _trigger(cls, v: str) -> str:
+        if v not in ("signup", "purchase"):
+            raise ValueError("Choose when rewards are given.")
+        return v
+
+
+@router.get("/referrals")
+async def list_referrals(_: dict = Depends(require_admin)) -> dict:
+    await plans.load()
+    return {
+        "settings": await app_settings.get("referrals"),
+        "referrals": await referrals.admin_list(),
+        "plans": [{"key": k, "name": p["name"]} for k, p in plans.snapshot().items() if p["price"] > 0],
+    }
+
+
+@router.put("/settings/referrals")
+async def save_referral_settings(body: ReferralSettingsIn, admin: dict = Depends(require_admin)) -> dict:
+    await plans.load(force=True)
+    plan = plans.get(body.reward_plan)
+    if not plan or plan["price"] <= 0:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Pick a paid plan as the reward.")
+    saved = await app_settings.save("referrals", body.model_dump())
+    _audit(admin, f"updated referral settings (enabled={body.enabled})")
+    return {"settings": saved}
+
+
+@router.post("/referrals/{ref_id}/reject")
+async def reject_referral(ref_id: str, admin: dict = Depends(require_admin)) -> dict:
+    await referrals.admin_reject(_uuid(ref_id, "referral id"))
+    _audit(admin, f"rejected referral {ref_id}")
+    return {"ok": True}
+
+
+# ── Students ────────────────────────────────────────────────────────
+class StudentSettingsIn(BaseModel):
+    enabled: bool = False
+    domains: list[str] = Field(default_factory=list, max_length=300)
+    valid_months: int = Field(12, ge=1, le=48)
+
+    @field_validator("domains")
+    @classmethod
+    def _domains(cls, v: list[str]) -> list[str]:
+        out: list[str] = []
+        for d in v:
+            d = d.strip().lower().lstrip("@")
+            if not d:
+                continue
+            if not re.fullmatch(r"\.?[a-z0-9-]+(\.[a-z0-9-]+)*", d) or "." not in d:
+                raise ValueError(f"“{d}” isn't a valid domain ending (e.g. .ac.in or iitb.ac.in).")
+            if d not in out:
+                out.append(d)
+        if not out:
+            raise ValueError("Add at least one academic domain ending.")
+        return out
+
+
+@router.get("/students")
+async def list_students(_: dict = Depends(require_admin)) -> dict:
+    return {"settings": await app_settings.get("students"), "students": await students.admin_list()}
+
+
+@router.put("/settings/students")
+async def save_student_settings(body: StudentSettingsIn, admin: dict = Depends(require_admin)) -> dict:
+    saved = await app_settings.save("students", body.model_dump())
+    _audit(admin, f"updated student settings (enabled={body.enabled})")
+    return {"settings": saved}
+
+
+@router.delete("/students/{user_id}")
+async def revoke_student(user_id: str, admin: dict = Depends(require_admin)) -> dict:
+    await students.admin_revoke(_uuid(user_id, "user id"))
+    _audit(admin, f"revoked student status of {user_id}")
+    return {"ok": True}
+
+
+# ── Tool feedback ───────────────────────────────────────────────────
+@router.get("/feedback")
+async def tool_feedback(_: dict = Depends(require_admin), days: int = 90) -> dict:
+    since = (datetime.now(timezone.utc) - timedelta(days=min(max(days, 1), 365))).isoformat()
+    rows = await admin_store._select(
+        "tool_feedback",
+        {"created_at": f"gte.{since}", "select": "tool,rating,reason,comment,user_id,created_at",
+         "order": "created_at.desc", "limit": "50000"},
+    )
+    tools: dict[str, dict] = {}
+    for r in rows:
+        t = tools.setdefault(r["tool"], {"tool": r["tool"], "up": 0, "down": 0, "reasons": {}})
+        if r["rating"] > 0:
+            t["up"] += 1
+        else:
+            t["down"] += 1
+            if r.get("reason"):
+                t["reasons"][r["reason"]] = t["reasons"].get(r["reason"], 0) + 1
+    summary = sorted(
+        ({**t, "total": t["up"] + t["down"], "satisfaction": t["up"] / (t["up"] + t["down"])} for t in tools.values()),
+        key=lambda t: (t["satisfaction"], -t["total"]),
+    )
+    comments = await admin_store._with_emails([dict(r) for r in rows if r.get("comment")][:100])
+    return {"days": days, "total": len(rows), "tools": summary, "comments": comments}
 
 
 # ── Site settings (name, colors, icon, announcement, installed app) ─

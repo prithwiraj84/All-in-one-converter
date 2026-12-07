@@ -1,7 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Check, Loader2, Lock, Tag, X } from "lucide-react";
+import { Check, Loader2, Lock, RefreshCw, Tag, X } from "lucide-react";
+import Link from "next/link";
+import { startSubscription, verifySubscription } from "@/lib/account-api";
+import { periodLabel } from "@/lib/plan-catalog";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,6 +65,11 @@ function loadRazorpay(): Promise<boolean> {
   });
 }
 
+/** Plan lengths Razorpay can bill automatically (mirrors the backend). */
+function canAutoRenew(days: number): boolean {
+  return [28, 29, 30, 31, 365, 366].includes(days) || (days % 30 === 0 && days / 30 <= 12) || days % 7 === 0 || days >= 7;
+}
+
 async function accessToken(): Promise<string | null> {
   const { data } = await createClient().auth.getSession();
   return data.session?.access_token ?? null;
@@ -98,6 +107,7 @@ export function CheckoutDialog({
   const [code, setCode] = React.useState("");
   const [codeError, setCodeError] = React.useState<string | null>(null);
   const [applying, setApplying] = React.useState(false);
+  const [renew, setRenew] = React.useState(false);
 
   /** Price the plan; with a code, fall back to the normal price if it's rejected. */
   const price = React.useCallback(
@@ -181,6 +191,32 @@ export function CheckoutDialog({
     setPaying(true);
     setError(null);
     try {
+      if (renew && autoRenewOffered) {
+        const sub = await startSubscription(plan);
+        if (!(await loadRazorpay()) || !window.Razorpay) {
+          throw new Error("Couldn't load the payment window. Check your connection and try again.");
+        }
+        onOpenChange(false);
+        const rzp = new window.Razorpay({
+          key: sub.key_id,
+          subscription_id: sub.subscription_id,
+          name: site.site_name,
+          description: `${planName} plan · renews every ${days} days`,
+          prefill: { email: sub.email ?? undefined },
+          theme: { color: site.theme_color },
+          handler: async (resp: unknown) => {
+            try {
+              await verifySubscription(resp as Parameters<typeof verifySubscription>[0]);
+              finish(`You're on ${planName} now, renewing automatically. Turn it off anytime in Settings. 🎉`);
+            } catch (err) {
+              toast.error((err as Error).message);
+            }
+          },
+        });
+        rzp.on("payment.failed", () => toast.error("Payment failed or was cancelled."));
+        rzp.open();
+        return;
+      }
       if (quote.free && quote.coupon) {
         await redeemCoupon(plan, quote.coupon.code, token);
         onOpenChange(false);
@@ -233,6 +269,7 @@ export function CheckoutDialog({
   }
 
   const days = config?.plans?.[plan]?.period_days ?? catalogPlan.period_days ?? 30;
+  const autoRenewOffered = Boolean(config?.enabled && config?.subscriptions && quote && !quote.free && canAutoRenew(days));
   const cur = quote?.currency ?? "INR";
   const typed = quote?.coupon && !quote.coupon.auto_applied;
   const canPay = !!quote && !loading && (quote.free || config?.enabled || config?.dev_mode);
@@ -329,10 +366,53 @@ export function CheckoutDialog({
                 </button>
               )}
 
+              {autoRenewOffered && (
+                <div role="radiogroup" aria-label="How to pay" className="grid gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      [false, "Pay once", `${formatPrice(quote.amount, cur)} for ${days} days`],
+                      [true, "Renew automatically", `${formatPrice(quote.original_amount, cur)} every ${periodLabel(days)} · cancel anytime`],
+                    ] as const
+                  ).map(([value, title, sub]) => (
+                    <button
+                      key={title}
+                      type="button"
+                      role="radio"
+                      aria-checked={renew === value}
+                      onClick={() => setRenew(value)}
+                      className={cn(
+                        "rounded-xl border p-3 text-left transition-colors",
+                        renew === value ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-slate-200 hover:bg-slate-50",
+                      )}
+                    >
+                      <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                        {value && <RefreshCw className="h-3.5 w-3.5" />} {title}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-slate-500">{sub}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {renew && autoRenewOffered && quote.discount > 0 && (
+                <p className="text-xs text-amber-700">Coupons and discounts apply to one-time payments only.</p>
+              )}
+
               <p className="text-xs text-slate-500">
                 {quote.free
                   ? `No payment needed. Your ${planName} plan starts right away for ${days} days.`
-                  : `One-time payment for ${days} days — it doesn't renew automatically.`}
+                  : renew && autoRenewOffered
+                    ? `Charged now, then every ${days} days with UPI AutoPay or your card. You're notified before each charge and can turn it off anytime in Settings.`
+                    : `One-time payment for ${days} days — it doesn't renew automatically.`}
+                {!quote.free && (
+                  <>
+                    {" "}
+                    Need a GST invoice?{" "}
+                    <Link href="/dashboard?tab=settings#billing" className="font-medium text-primary hover:underline" onClick={() => onOpenChange(false)}>
+                      Add your GSTIN
+                    </Link>{" "}
+                    before paying.
+                  </>
+                )}
               </p>
             </>
           ) : null}
@@ -348,9 +428,11 @@ export function CheckoutDialog({
               ? "Activate for free"
               : !config?.enabled && config?.dev_mode
                 ? "Unlock (test mode)"
-                : quote
-                  ? `Pay ${formatPrice(quote.amount, cur)} securely`
-                  : "Pay securely"}
+                : quote && renew && autoRenewOffered
+                  ? `Start auto-renew · ${formatPrice(quote.original_amount, cur)}`
+                  : quote
+                    ? `Pay ${formatPrice(quote.amount, cur)} securely`
+                    : "Pay securely"}
           </Button>
         </DialogFooter>
       </DialogContent>

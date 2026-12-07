@@ -131,7 +131,7 @@ frontend goes on **Vercel**. Your single GitHub repo stays the source of truth.
    then switch to `rzp_live_…` keys (requires an activated Razorpay account) to take real payments.
 3. **Webhook:** Dashboard → *Webhooks → Add new webhook*:
    - URL: `https://<user>-<space>.hf.space/api/payments/webhook`
-   - Events: `payment.authorized`, `payment.captured`, `order.paid`
+   - Events: `payment.authorized`, `payment.captured`, `order.paid` (and, for auto-renew, `subscription.charged`, `subscription.cancelled`, `subscription.completed`, `subscription.halted`)
    - Secret: a strong random value — add the same value as the `RAZORPAY_WEBHOOK_SECRET` secret.
 4. **Prices** (optional): `RAZORPAY_PRO_AMOUNT` / `RAZORPAY_BUSINESS_AMOUNT` in paise (defaults ₹99 / ₹499)
    and `PRO_PERIOD_DAYS` / `BUSINESS_PERIOD_DAYS` (default 30). Keep them in sync with the pricing
@@ -234,6 +234,43 @@ results, compared with the previous period. Days are counted in India time.
      `GOOGLE_OAUTH_CLIENT_ID`; secrets `GOOGLE_OAUTH_CLIENT_SECRET` and `ADSENSE_REFRESH_TOKEN`.
   4. Revenue → *Import from AdSense*. After that, the last 30 days are refreshed automatically every
      few hours whenever you open Revenue. Don't also enter the same days by hand.
+
+### 3.10 Growth & billing features
+Re-run `supabase/schema.sql` once — it adds everything below (safe to re-run).
+
+**GST invoices** — Admin Panel → **Sales → Invoices & GST**: enter your legal name, address and
+state (plus GSTIN and SAC code if you're GST-registered). From then on every payment gets a numbered
+invoice (`PREFIX/2026-27/0001`, per financial year), downloadable by the customer in Settings and by
+you in the admin panel. Prices are GST-inclusive; customers can add their GSTIN in Settings → Billing
+details before paying.
+
+**Auto-renew (UPI AutoPay / card)** — enable **Subscriptions** in your Razorpay dashboard, add the
+`subscription.*` webhook events above, then set `RAZORPAY_SUBSCRIPTIONS=true` on the backend.
+Checkout then offers "Pay once" or "Renew automatically" (full price; coupons apply to one-time
+payments). Customers turn it off in Settings; the plan runs to the end of the paid period. Razorpay
+sends the RBI pre-debit notice before each charge.
+
+**Referrals** — Admin Panel → **Growth → Referrals**: switch on, choose the reward plan, days for the
+friend and the inviter, when it's given (verified sign-up or first purchase) and a monthly cap. Users
+get a "Refer & earn" page with their link (`/?ref=CODE`).
+
+**Student discount** — Admin Panel → **Growth → Students**: switch on and review the accepted email
+endings. Then create a coupon with **Verified students only** + **Apply automatically**. Needs email
+sending (Resend or SMTP) for the 6-digit codes.
+
+**"Your file is ready" emails** — sent when a conversion takes longer than `NOTIFY_AFTER_SECONDS`
+(default 90; `0` turns it off), if email sending is set up. Users can switch them off in Settings.
+
+**Google Drive & Dropbox** (frontend env vars on Vercel, then redeploy):
+- Google: in Google Cloud Console enable the **Google Picker API** and **Google Drive API**, create
+  an **API key** (restrict it to those two APIs and your site) and an **OAuth client ID** (Web
+  application; add your site under *Authorized JavaScript origins*). Set
+  `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_GOOGLE_API_KEY` and `NEXT_PUBLIC_GOOGLE_APP_ID` (your
+  project number). The app only asks for the `drive.file` permission (files the user picks or saves).
+  Add the scope on the OAuth consent screen and publish it.
+- Dropbox: create an app at dropbox.com/developers (Chooser), add your domain under *Chooser /
+  Saver domains*, and set `NEXT_PUBLIC_DROPBOX_APP_KEY`.
+- Without these keys the buttons simply don't appear. "Import from link" works without them.
 
 ---
 

@@ -6,7 +6,11 @@ import {
   Activity,
   CreditCard,
   Database,
+  FileText,
   FolderOpen,
+  Gift,
+  GraduationCap,
+  MessageSquareHeart,
   KeyRound,
   Layers,
   LayoutDashboard,
@@ -49,6 +53,14 @@ export const ADMIN_GROUPS: AdminGroup[] = [
       { key: "plans", label: "Plans & pricing", icon: Layers, description: "Create and edit plans — price, limits, features and the pricing page." },
       { key: "payments", label: "Payments", icon: CreditCard, description: "Every payment received through Razorpay." },
       { key: "coupons", label: "Coupons", icon: TicketPercent, description: "Discount codes, automatic offers and share links." },
+      { key: "invoices", label: "Invoices & GST", icon: FileText, description: "Your business details and the invoices issued for every payment." },
+    ],
+  },
+  {
+    label: "Growth",
+    items: [
+      { key: "referrals", label: "Referrals", icon: Gift, description: "Invite-a-friend rewards: settings and every referral." },
+      { key: "students", label: "Students", icon: GraduationCap, description: "Student email verification for student discounts." },
     ],
   },
   {
@@ -70,6 +82,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
     items: [
       { key: "files", label: "Files & history", icon: FolderOpen, description: "Stored files and conversion history." },
       { key: "tools", label: "Tool usage", icon: Wrench, description: "Which tools people use most." },
+      { key: "feedback", label: "Feedback", icon: MessageSquareHeart, description: "Thumbs up / down after conversions — spot broken tools fast." },
     ],
   },
   {

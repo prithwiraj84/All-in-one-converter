@@ -1,6 +1,6 @@
 "use client";
 
-import { API_BASE } from "./api";
+import { API_BASE, errorText } from "./api";
 import { createClient } from "@/lib/supabase/client";
 
 /** Business-plan APIs (REST API keys + Team workspaces). All calls authenticate
@@ -15,7 +15,7 @@ export async function sessionToken(): Promise<string | null> {
   }
 }
 
-async function authFetch(path: string, init?: RequestInit): Promise<Response> {
+export async function authFetch(path: string, init?: RequestInit): Promise<Response> {
   const token = await sessionToken();
   return fetch(`${API_BASE}${path}`, {
     ...init,
@@ -28,10 +28,9 @@ async function authFetch(path: string, init?: RequestInit): Promise<Response> {
   });
 }
 
-async function detail(res: Response, fallback: string): Promise<string> {
+export async function detail(res: Response, fallback: string): Promise<string> {
   try {
-    const body = (await res.json()) as { detail?: string };
-    return body.detail || fallback;
+    return errorText(await res.json()) || fallback;
   } catch {
     return fallback;
   }
@@ -43,6 +42,8 @@ export interface MePlan {
   owner: boolean; // true only for a paying owner (not an inherited member)
   admin?: boolean; // email is in the backend ADMIN_EMAILS list (shows the Admin Panel)
   pro_until: string | null;
+  /** Optional programs switched on in the Admin Panel. */
+  features?: { referrals: boolean; students: boolean; auto_renew: boolean };
 }
 
 export async function getMyPlan(): Promise<MePlan> {

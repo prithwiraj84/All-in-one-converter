@@ -11,7 +11,7 @@ import logging
 from datetime import datetime, timezone
 
 from app.config import settings
-from app.core import email, supa
+from app.core import admin_store as store, email, supa
 
 logger = logging.getLogger("aio.reminders")
 
@@ -22,9 +22,15 @@ async def process_expiry_reminders() -> int:
     profiles = await supa.expiring_profiles(settings.expiry_reminder_days)
     now = datetime.now(timezone.utc)
     sent = 0
+    # Auto-renewing plans renew by themselves (Razorpay notifies before charging).
+    try:
+        auto = {r["user_id"] for r in await store._select(
+            "subscriptions", {"auto_renew": "eq.true", "select": "user_id", "limit": "100000"})}
+    except Exception:  # noqa: BLE001 - column missing before the schema update
+        auto = set()
     for p in profiles:
         addr = p.get("email")
-        if not addr:
+        if not addr or p.get("id") in auto:
             continue
         try:
             until = datetime.fromisoformat((p.get("pro_until") or "").replace("Z", "+00:00"))

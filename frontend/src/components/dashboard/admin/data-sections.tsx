@@ -447,6 +447,36 @@ export function ApiKeysSection({ refreshKey }: { refreshKey: number }) {
   );
 }
 
+/* ── Auto-renew subscribers ─────────────────────────────────── */
+function AutoRenewList({ refreshKey }: { refreshKey: number }) {
+  const { data } = useAdminData(() => adminApi.autoRenew(), [refreshKey]);
+  const rows = data?.subscriptions ?? [];
+  if (!rows.length) return null;
+  return (
+    <div className="space-y-2 pt-2">
+      <h3 className="text-sm font-semibold text-slate-700">Auto-renew subscriptions ({rows.filter((r) => r.auto_renew).length} active)</h3>
+      <TableShell minWidth={620}>
+        <THead cols={["Customer", "Plan", "Auto-renew", "Razorpay ID", "Since"]} />
+        <tbody className="divide-y divide-slate-100">
+          {rows.map((r) => (
+            <tr key={r.razorpay_subscription_id} className="hover:bg-slate-50">
+              <td className="max-w-[14rem] truncate px-4 py-3">{r.user_email ?? "—"}</td>
+              <td className="px-4 py-3">
+                <PlanBadge plan={r.plan} />
+              </td>
+              <td className="px-4 py-3">{r.auto_renew ? <Pill tone="green">on</Pill> : <Pill tone="slate">{r.status}</Pill>}</td>
+              <td className="px-4 py-3">
+                <code className="text-xs text-slate-500">{r.razorpay_subscription_id}</code>
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 text-slate-500">{fmtDate(r.created_at)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </TableShell>
+    </div>
+  );
+}
+
 /* ── Payments (read-only) ───────────────────────────────────── */
 export function PaymentsSection({ refreshKey }: { refreshKey: number }) {
   const { data, error, loading } = useAdminData(() => adminApi.payments(), [refreshKey]);
@@ -507,6 +537,7 @@ export function PaymentsSection({ refreshKey }: { refreshKey: number }) {
         Payments are read-only so your records always match Razorpay, and they're kept even if a customer deletes their
         account (tax law requires it). Refunds are made in the Razorpay dashboard.
       </p>
+      <AutoRenewList refreshKey={refreshKey} />
     </div>
   );
 }

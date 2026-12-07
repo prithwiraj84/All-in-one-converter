@@ -32,7 +32,7 @@ _TTL_SECONDS = 60
 FIELDS = (
     "key", "name", "description", "price", "period_days", "max_file_mb", "storage_mb", "daily_tasks",
     "retention_minutes", "show_ads", "api_access", "team_access", "features", "cta", "badge", "visible",
-    "purchasable", "sort_order",
+    "purchasable", "sort_order", "compare_to",
 )
 _SELECT = ",".join(FIELDS) + ",created_at,updated_at"
 
@@ -93,6 +93,7 @@ def normalize(row: dict) -> dict:
         out[k] = bool(out[k])
     out["features"] = [str(f) for f in (out["features"] or []) if str(f).strip()]
     out["cta"] = str(out["cta"] or "")
+    out["compare_to"] = str(out["compare_to"]) if out.get("compare_to") else None
     out["badge"] = str(out["badge"] or "")
     if out["key"] == FREE or out["price"] <= 0:
         out["purchasable"] = False  # nothing to pay for

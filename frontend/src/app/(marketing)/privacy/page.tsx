@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const UPDATED = "November 28, 2026";
+const UPDATED = "December 8, 2026";
 
 export default async function PrivacyPage() {
   const [site, plans] = await Promise.all([getSiteSettings(), getPlanCatalog()]);
@@ -50,6 +50,29 @@ export default async function PrivacyPage() {
           <strong>Payment information.</strong> Paid plans are processed by Razorpay. We do <strong>not</strong> receive or
           store your card, UPI or bank details. We record the Razorpay payment and order IDs, the amount, the plan bought,
           the date, any coupon used and the discount it gave, and when your plan expires.
+        </li>
+        <li>
+          <strong>Billing details (optional).</strong> If you add them, your name, company, GSTIN, address and state, which
+          are printed on your invoices. Issued invoices keep the details they were issued with.
+        </li>
+        <li>
+          <strong>Auto-renew.</strong> If you choose it, the Razorpay subscription reference for your plan. The mandate
+          itself (UPI AutoPay or card) is held by Razorpay, not us.
+        </li>
+        <li>
+          <strong>Student verification (optional).</strong> The student email you verify and how long the verification
+          lasts. The one-time code is stored only in scrambled (hashed) form and expires after 15 minutes.
+        </li>
+        <li>
+          <strong>Referrals.</strong> Your invite code, who joined with your link, and the rewards given.
+        </li>
+        <li>
+          <strong>Share links.</strong> For each link you create: the file name and size, expiry, download limit and count,
+          and — if you set one — the password, stored only as a one-way hash we can&apos;t read back.
+        </li>
+        <li>
+          <strong>Feedback and preferences.</strong> Thumbs up/down and comments you give after a conversion (linked to
+          your account if you&apos;re signed in), your favourite tools, and whether you want “your file is ready” emails.
         </li>
         <li>
           <strong>Technical data, cookies &amp; device storage.</strong> Standard log data (IP address, browser type) for
@@ -107,6 +130,25 @@ export default async function PrivacyPage() {
         when you ask or when these rules or our Terms are broken. Admin actions are logged.
       </P>
 
+      <P>
+        <strong>Google Drive, Dropbox and links.</strong> If you choose to import from (or save to) Google Drive or Dropbox,
+        your browser connects directly to that service with your permission. For Google Drive we ask only for access to the
+        files you pick or save through our site (the “drive.file” permission) and use it solely to fetch those files and to
+        save results you ask us to save. We don&apos;t store your Google or Dropbox sign-in or access tokens on our
+        servers; the permission stays in your browser tab. Imported files are then handled like any other upload. Our use
+        and transfer of information received from Google APIs adheres to the{" "}
+        <a
+          href="https://developers.google.com/terms/api-services-user-data-policy"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary underline-offset-2 hover:underline"
+        >
+          Google API Services User Data Policy
+        </a>
+        , including the Limited Use requirements. When you import from a link, our server downloads the file at the public
+        address you provide and passes it to your browser; it isn&apos;t kept.
+      </P>
+
       <H2>4. AI-powered tools</H2>
       <P>
         Some AI tools send your content to third-party providers solely to perform the task you requested: image captioning
@@ -121,13 +163,20 @@ export default async function PrivacyPage() {
         <li>To process payments, manage your subscription and keep legally required financial records.</li>
         <li>To answer your support requests.</li>
         <li>To communicate important service or account notices, including site-wide announcements.</li>
+        <li>
+          To send emails you&apos;d expect: a “your file is ready” note when a long conversion finishes (turn it off in
+          Settings), student verification codes, and referral reward notices.
+        </li>
+        <li>To issue invoices, run the referral program and the student discount, and improve tools using your feedback.</li>
       </UL>
 
       <H2>6. Cookies, device storage &amp; advertising</H2>
       <P>
         We use essential cookies for authentication. We also save a few small preferences in your browser’s storage — for
-        example, your cookie choice, that you closed an announcement banner, or a coupon code from a link you opened (kept
-        for up to 30 days so checkout can apply it). These are not used to track you.
+        example, your cookie choice, that you closed an announcement banner, a coupon or invite code from a link you
+        opened (kept for up to 30 days so it can be applied), or your favourite tools when you&apos;re not signed in. If
+        you allow browser notifications, your browser shows a pop-up when a conversion finishes. None of this is used to
+        track you.
       </P>
       <P>
         <strong>Installable app.</strong> You can install {name} as an app on your phone, tablet or computer. It is the same
@@ -148,7 +197,12 @@ export default async function PrivacyPage() {
         <li><strong>Vercel</strong> — frontend hosting.</li>
         <li><strong>Razorpay</strong> — payment processing.</li>
         <li><strong>Email delivery</strong> (Resend or our own mail server) — welcome and purchase-receipt emails, team invitations and plan-expiry reminders.</li>
-        <li><strong>Google</strong> — sign-in, the Gemini AI API, and (Free plan) advertising.</li>
+        <li><strong>Google</strong> — sign-in, the Gemini AI API, Google Drive import/save (only if you use it), and (Free plan) advertising.</li>
+        <li><strong>Dropbox</strong> — importing files you choose from Dropbox (only if you use it).</li>
+        <li>
+          <strong>Cloudflare</strong> — public DNS lookups that check a student email&apos;s domain can receive mail (only
+          the domain name, e.g. “college.ac.in”, is looked up — never your address).
+        </li>
         <li><strong>Microsoft</strong> — text-to-speech voices.</li>
       </UL>
       <P>Each provider processes data under its own privacy policy.</P>
@@ -170,6 +224,12 @@ export default async function PrivacyPage() {
           Payment records (section 1 — never card details) are kept for as long as tax and accounting law requires, even
           after your account is deleted. They are then no longer linked to an account.
         </li>
+        <li>Invoices are kept for as long as tax law requires, like payment records.</li>
+        <li>
+          Share-link records are kept with your account; the shared file itself is still deleted on its normal schedule,
+          so a link never outlives its file. Turn links off anytime in My Files.
+        </li>
+        <li>Feedback is kept to improve the tools and is unlinked from your account if you delete it.</li>
         <li>Server and security logs are kept only as long as needed for security and troubleshooting.</li>
       </UL>
 
