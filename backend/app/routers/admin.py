@@ -13,14 +13,14 @@ admin log with the acting admin's email.
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
-from app.core import admin_store, coupons, logbuffer, supa
+from app.core import admin_store, coupons, logbuffer, plans, revenue, supa
 from app.core.quota import require_admin
 from app.core.sysstats import system_stats
 from app.services import site_icon_service
@@ -134,10 +134,24 @@ async def observability(_: dict = Depends(require_admin)) -> dict:
 
 
 # ── Users ───────────────────────────────────────────────────────────
+_PLAN_KEY = re.compile(r"^[a-z][a-z0-9_-]{1,23}$")
+
+
 def _check_plan(value: str | None) -> str | None:
-    if value is not None and value not in admin_store.PLANS:
-        raise ValueError("Plan must be free, pro or business.")
+    if value is not None and not _PLAN_KEY.match(value):
+        raise ValueError("Unknown plan.")
     return value
+
+
+async def _require_plan(plan: str | None) -> None:
+    """Plan names are checked against a fresh catalog, so a just-created plan works."""
+    if plan is None:
+        return
+    await plans.load(force=True)
+    if not plans.exists(plan):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, f"Unknown plan. Choose one of: {', '.join(plans.snapshot())}."
+        )
 
 
 class UserCreateIn(BaseModel):
@@ -197,6 +211,7 @@ async def list_users(
 
 @router.post("/users", status_code=status.HTTP_201_CREATED)
 async def create_user(body: UserCreateIn, admin: dict = Depends(require_admin)) -> dict:
+    await _require_plan(body.plan)
     user = await admin_store.create_user(body.email, body.name, body.password, body.plan, body.days)
     _audit(admin, f"{'invited' if user['invited'] else 'created'} user {body.email} ({body.plan})")
     return user
@@ -212,6 +227,7 @@ async def update_user(user_id: str, body: UserUpdateIn, admin: dict = Depends(re
     changes = body.model_dump(exclude_none=True)
     if not changes:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Nothing to update.")
+    await _require_plan(body.plan)
     profile = await admin_store.update_user(_uuid(user_id, "user id"), **changes)
     _audit(admin, f"updated user {profile.get('email') or user_id}: {', '.join(sorted(changes))}")
     return profile
@@ -334,7 +350,7 @@ class CouponIn(BaseModel):
     discount_type: str = "percent"  # percent | fixed
     discount_value: int = Field(..., ge=1)
     max_discount: int | None = Field(None, ge=100)  # cap for percent coupons
-    plans: list[str] = Field(default_factory=lambda: list(coupons.PAID_PLANS))
+    plans: list[str] = Field(default_factory=list)  # empty = every paid plan
     starts_at: datetime | None = None
     expires_at: datetime | None = None
     max_redemptions: int | None = Field(None, ge=1, le=1_000_000)
@@ -362,9 +378,10 @@ class CouponIn(BaseModel):
     @field_validator("plans")
     @classmethod
     def _plans(cls, v: list[str]) -> list[str]:
-        if not v or any(p not in coupons.PAID_PLANS for p in v):
-            raise ValueError("Pick at least one plan (Pro or Business).")
-        return [p for p in coupons.PAID_PLANS if p in v]
+        out = list(dict.fromkeys(p.strip().lower() for p in v if p and p.strip()))
+        if not out or any(not _PLAN_KEY.match(p) for p in out):
+            raise ValueError("Pick at least one paid plan.")
+        return out
 
     @field_validator("allowed_emails")
     @classmethod
@@ -427,12 +444,32 @@ class CouponPatch(BaseModel):
 
 @router.get("/coupons")
 async def list_coupons(_: dict = Depends(require_admin)) -> dict:
-    return {"coupons": await coupons.admin_list(), "prices": {p: settings.plan_amount(p) for p in coupons.PAID_PLANS}}
+    await plans.load()
+    return {
+        "coupons": await coupons.admin_list(),
+        "prices": {k: plans.resolve(k)["price"] for k in plans.paid_keys()},
+        "plan_names": {k: plans.name(k) for k in plans.paid_keys()},
+    }
+
+
+async def _coupon_plans(body: CouponIn) -> dict:
+    """The row to store, with its plans checked against the current paid plans."""
+    await plans.load(force=True)
+    paid = plans.paid_keys()
+    bad = [p for p in body.plans if p not in paid]
+    if bad:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"Pick at least one paid plan — {', '.join(bad)} can't be discounted.",
+        )
+    row = body.to_row()
+    row["plans"] = [p for p in paid if p in body.plans]
+    return row
 
 
 @router.post("/coupons", status_code=status.HTTP_201_CREATED)
 async def create_coupon(body: CouponIn, admin: dict = Depends(require_admin)) -> dict:
-    coupon = await coupons.admin_create(body.to_row())
+    coupon = await coupons.admin_create(await _coupon_plans(body))
     _audit(admin, f"created coupon {coupon['code']} ({coupons.label(coupon)})")
     return coupon
 
@@ -446,7 +483,7 @@ async def update_coupon(coupon_id: str, body: CouponPatch, admin: dict = Depends
     changes = body.model_dump(exclude_unset=True)
     keep = {k: current[k] for k in CouponIn.model_fields if k in current}
     merged = CouponIn(**{**keep, **changes})
-    coupon = await coupons.admin_update(coupon_id, merged.to_row())
+    coupon = await coupons.admin_update(coupon_id, await _coupon_plans(merged))
     _audit(admin, f"updated coupon {coupon['code']}: {', '.join(sorted(changes)) or 'no changes'}")
     return coupon
 
@@ -462,6 +499,233 @@ async def delete_coupon(coupon_id: str, admin: dict = Depends(require_admin)) ->
 @router.get("/coupons/{coupon_id}/redemptions")
 async def coupon_redemptions(coupon_id: str, _: dict = Depends(require_admin)) -> dict:
     return {"redemptions": await coupons.admin_redemptions(_uuid(coupon_id, "coupon id"))}
+
+
+# ── Plans ───────────────────────────────────────────────────────────
+
+
+class PlanIn(BaseModel):
+    """Every setting of a plan. Price in paise (₹1 = 100); sizes in MB."""
+
+    key: str | None = None  # only on create; fixed afterwards
+    name: str = Field(..., min_length=1, max_length=40)
+    description: str = Field("", max_length=200)
+    price: int = Field(0, ge=0, le=10_000_000)
+    period_days: int = Field(30, ge=1, le=3650)
+    max_file_mb: int = Field(..., ge=1, le=102_400)
+    storage_mb: int = Field(..., ge=1, le=10_485_760)
+    daily_tasks: int | None = Field(None, ge=1, le=1_000_000)  # None = unlimited
+    retention_minutes: int = Field(..., ge=5, le=43_200)  # 5 minutes … 30 days
+    show_ads: bool = False
+    api_access: bool = False
+    team_access: bool = False
+    features: list[str] = Field(default_factory=list, max_length=12)
+    cta: str = Field("", max_length=30)
+    badge: str = Field("", max_length=24)
+    visible: bool = True
+    purchasable: bool = True
+    sort_order: int = Field(0, ge=0, le=1000)
+
+    @field_validator("key")
+    @classmethod
+    def _key(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip().lower()
+        if not _PLAN_KEY.match(v):
+            raise ValueError("Plan ID: 2–24 lowercase letters, numbers, - or _, starting with a letter (e.g. starter).")
+        return v
+
+    @field_validator("name", "description", "cta", "badge")
+    @classmethod
+    def _trim(cls, v: str) -> str:
+        return v.strip()
+
+    @field_validator("features")
+    @classmethod
+    def _features(cls, v: list[str]) -> list[str]:
+        out = [f.strip() for f in v if f and f.strip()]
+        if any(len(f) > 80 for f in out):
+            raise ValueError("Each pricing-card line can be at most 80 characters.")
+        return out
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "PlanIn":
+        if 0 < self.price < 100:
+            raise ValueError("A paid plan must cost at least ₹1.")
+        if self.price == 0:
+            self.purchasable = False  # nothing to pay for; admins grant it from Users
+        return self
+
+    def to_row(self) -> dict:
+        row = self.model_dump()
+        row.pop("key")
+        return row
+
+
+class PlanPatch(BaseModel):
+    model_config = {"extra": "forbid"}
+    name: str | None = None
+    description: str | None = None
+    price: int | None = None
+    period_days: int | None = None
+    max_file_mb: int | None = None
+    storage_mb: int | None = None
+    daily_tasks: int | None = None
+    retention_minutes: int | None = None
+    show_ads: bool | None = None
+    api_access: bool | None = None
+    team_access: bool | None = None
+    features: list[str] | None = None
+    cta: str | None = None
+    badge: str | None = None
+    visible: bool | None = None
+    purchasable: bool | None = None
+    sort_order: int | None = None
+
+
+class ReorderIn(BaseModel):
+    keys: list[str] = Field(..., min_length=1, max_length=200)
+
+
+def _plan_key(key: str) -> str:
+    if not _PLAN_KEY.match(key or ""):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid plan ID.")
+    return key
+
+
+@router.get("/plans")
+async def list_plans(_: dict = Depends(require_admin)) -> dict:
+    return {
+        "plans": await plans.admin_list(),
+        "currency": settings.razorpay_currency,
+        "server_max_upload_mb": settings.max_upload_mb,
+    }
+
+
+@router.post("/plans", status_code=status.HTTP_201_CREATED)
+async def create_plan(body: PlanIn, admin: dict = Depends(require_admin)) -> dict:
+    if not body.key:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Plan ID: enter an ID such as starter.")
+    if body.key == plans.FREE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The Free plan already exists.")
+    plan = await plans.admin_create({"key": body.key, **body.to_row()})
+    _audit(admin, f"created plan {plan['key']} ({plan['name']})")
+    return plan
+
+
+@router.patch("/plans/{key}")
+async def update_plan(key: str, body: PlanPatch, admin: dict = Depends(require_admin)) -> dict:
+    current = (await plans.load(force=True)).get(_plan_key(key))
+    if not current:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Plan not found.")
+    changes = body.model_dump(exclude_unset=True)
+    merged = PlanIn(**{**{k: current[k] for k in PlanIn.model_fields if k in current and k != "key"}, **changes})
+    if key == plans.FREE and merged.price:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The Free plan must stay free (price ₹0).")
+    plan = await plans.admin_update(key, merged.to_row())
+    _audit(admin, f"updated plan {key}: {', '.join(sorted(changes)) or 'no changes'}")
+    return plan
+
+
+@router.delete("/plans/{key}")
+async def delete_plan(key: str, admin: dict = Depends(require_admin)) -> dict:
+    await plans.admin_delete(_plan_key(key))
+    _audit(admin, f"deleted plan {key}")
+    return {"ok": True}
+
+
+@router.post("/plans/reorder")
+async def reorder_plans(body: ReorderIn, admin: dict = Depends(require_admin)) -> dict:
+    known = await plans.load(force=True)
+    if sorted(body.keys) != sorted(known):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Send every plan ID exactly once.")
+    await plans.admin_reorder(body.keys)
+    _audit(admin, "reordered plans")
+    return {"ok": True}
+
+
+# ── Revenue & ad revenue ────────────────────────────────────────────
+_ADSENSE_STALE = timedelta(hours=6)
+
+
+async def _sync_adsense_quietly() -> None:
+    try:
+        await revenue.sync_adsense(days=30)
+    except Exception:  # noqa: BLE001 - background refresh; the button shows errors
+        logbuffer.push_external("warning", "admin", "automatic AdSense import failed")
+
+
+@router.get("/revenue")
+async def revenue_report(background: BackgroundTasks, _: dict = Depends(require_admin), range: str = "30d") -> dict:
+    report = await revenue.report(range if range in revenue.RANGES else "30d")
+    last = await revenue.last_adsense_sync() if settings.adsense_api_enabled else None
+    report["ads"]["last_sync"] = last
+    if settings.adsense_api_enabled:
+        last_ts = datetime.fromisoformat(last.replace("Z", "+00:00")) if last else None
+        if not last_ts or datetime.now(timezone.utc) - last_ts > _ADSENSE_STALE:
+            background.add_task(_sync_adsense_quietly)  # fresh numbers on the next load
+    return report
+
+
+class AdRevenueIn(BaseModel):
+    period_start: date
+    period_end: date
+    amount: int = Field(..., ge=0, le=1_000_000_000)  # paise
+    note: str = Field("", max_length=200)
+
+    @model_validator(mode="after")
+    def _range(self) -> "AdRevenueIn":
+        if self.period_end < self.period_start:
+            raise ValueError("The end date must be on or after the start date.")
+        if (self.period_end - self.period_start).days > 366:
+            raise ValueError("Enter at most one year per entry.")
+        return self
+
+    def to_row(self) -> dict:
+        return {"period_start": self.period_start.isoformat(), "period_end": self.period_end.isoformat(),
+                "amount": self.amount, "note": self.note.strip()}
+
+
+@router.get("/ad-revenue")
+async def list_ad_revenue(_: dict = Depends(require_admin)) -> dict:
+    return {
+        "entries": await revenue.ad_list(),
+        "adsense": {
+            "configured": settings.adsense_api_enabled,
+            "last_sync": await revenue.last_adsense_sync() if settings.adsense_api_enabled else None,
+        },
+        "currency": settings.razorpay_currency,
+    }
+
+
+@router.post("/ad-revenue", status_code=status.HTTP_201_CREATED)
+async def add_ad_revenue(body: AdRevenueIn, admin: dict = Depends(require_admin)) -> dict:
+    entry = await revenue.ad_create(body.to_row())
+    _audit(admin, f"added ad revenue {body.amount / 100:.2f} for {body.period_start}–{body.period_end}")
+    return entry
+
+
+@router.patch("/ad-revenue/{entry_id}")
+async def edit_ad_revenue(entry_id: str, body: AdRevenueIn, admin: dict = Depends(require_admin)) -> dict:
+    entry = await revenue.ad_update(_uuid(entry_id, "entry id"), body.to_row())
+    _audit(admin, f"edited ad revenue entry {entry_id}")
+    return entry
+
+
+@router.delete("/ad-revenue/{entry_id}")
+async def delete_ad_revenue(entry_id: str, admin: dict = Depends(require_admin)) -> dict:
+    if not await revenue.ad_delete(_uuid(entry_id, "entry id")):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found.")
+    _audit(admin, f"deleted ad revenue entry {entry_id}")
+    return {"ok": True}
+
+
+@router.post("/ad-revenue/sync")
+async def sync_ad_revenue(admin: dict = Depends(require_admin)) -> dict:
+    written = await revenue.sync_adsense(days=90)
+    _audit(admin, f"imported {written} day(s) of AdSense earnings")
+    return {"imported": written}
 
 
 # ── Site settings (name, colors, icon, announcement, installed app) ─

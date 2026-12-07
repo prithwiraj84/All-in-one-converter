@@ -13,6 +13,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { adminApi } from "@/lib/admin-api";
+import { usePlans } from "@/providers/plans-provider";
 
 /* ── formatting ─────────────────────────────────────────────── */
 export function fmtNum(n: number | null | undefined): string {
@@ -280,6 +282,35 @@ export function Field({
       {hint && <p className="text-xs text-slate-500">{hint}</p>}
     </div>
   );
+}
+
+export interface PlanOption {
+  key: string;
+  name: string;
+  price: number;
+  period_days: number;
+}
+
+/** Every plan, fresh from the admin API (so just-created plans appear), with
+ *  the site's catalog as an instant fallback. */
+export function usePlanOptions(): PlanOption[] {
+  const { plans } = usePlans();
+  const [options, setOptions] = React.useState<PlanOption[]>(() =>
+    plans.map(({ key, name, price, period_days }) => ({ key, name, price, period_days })),
+  );
+  React.useEffect(() => {
+    let alive = true;
+    adminApi
+      .plans()
+      .then((r) => alive && setOptions(r.plans.map(({ key, name, price, period_days }) => ({ key, name, price, period_days }))))
+      .catch(() => {
+        /* keep the fallback */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return options;
 }
 
 export const PLAN_DURATIONS = [

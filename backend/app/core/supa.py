@@ -127,7 +127,9 @@ async def set_plan(user_id: str, plan: str, pro_until_iso: str | None) -> None:
         raise
     # Provision the owner's team workspace up front so even conversions made
     # before they open the Team tab are tagged into shared files (best-effort).
-    if plan == "business":
+    from app.core import plans
+
+    if plans.has(plan, "team_access"):
         try:
             await get_or_create_team(user_id)
         except Exception:  # noqa: BLE001
@@ -283,7 +285,9 @@ async def admin_overview() -> dict:
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
             today = start_of_utc_day_iso()
             out["users"] = await _count(client, "profiles")
-            for plan in ("free", "pro", "business"):
+            from app.core import plans
+
+            for plan in (await plans.load()):
                 out["plans"][plan] = await _count(client, "profiles", f"plan=eq.{plan}")
             out["conversions"] = await _count(client, "conversions")
             out["conversions_today"] = await _count(client, "conversions", f"created_at=gte.{today}")
@@ -733,10 +737,15 @@ async def remove_team_member(team_id: str, member_id: str) -> bool:
 
 
 async def team_plan_for(user_id: str, email: str | None) -> str | None:
-    """Return 'business' if the user is a member of a team whose owner has an
-    active Business plan (so members inherit Business). Best-effort; activates
-    the member's row (backfills user_id) on first successful match."""
+    """Return the owner's plan if the user is a member of a team whose owner has
+    an active plan with team workspaces (members inherit that plan). Best-effort;
+    activates the member's row (backfills user_id) on first successful match."""
+    from app.core import plans
+
     if not is_configured():
+        return None
+    team_plans = plans.keys_with("team_access")
+    if not team_plans:
         return None
     try:
         if email is None:
@@ -770,24 +779,21 @@ async def team_plan_for(user_id: str, email: str | None) -> str | None:
                 return None
             pres = await client.get(
                 f"{settings.supabase_url}/rest/v1/profiles",
-                params={"id": f"in.({','.join(owner_ids)})", "plan": "eq.business", "select": "pro_until"},
+                params={"id": f"in.({','.join(owner_ids)})", "plan": f"in.({','.join(team_plans)})", "select": "plan,pro_until"},
                 headers=_rest_headers(),
             )
             now = datetime.now(timezone.utc)
-            business = False
+            inherited: str | None = None
             for p in pres.json():
                 until = p.get("pro_until")
-                if not until:
-                    business = True
-                    break
                 try:
-                    if datetime.fromisoformat(until.replace("Z", "+00:00")) > now:
-                        business = True
-                        break
+                    active = not until or datetime.fromisoformat(until.replace("Z", "+00:00")) > now
                 except Exception:  # noqa: BLE001
-                    business = True
+                    active = True
+                if active:
+                    inherited = p.get("plan")
                     break
-            if not business:
+            if not inherited:
                 return None
             if email:  # accept the invite: bind user_id + activate
                 try:
@@ -799,14 +805,14 @@ async def team_plan_for(user_id: str, email: str | None) -> str | None:
                     )
                 except Exception:  # noqa: BLE001
                     pass
-            return "business"
+            return inherited
     except Exception:
         logger.warning("team_plan_for failed", exc_info=True)
         return None
 
 
 async def effective_plan(user_id: str, email: str | None = None) -> str:
-    """The user's own plan, upgraded to 'business' if they're on a Business team."""
+    """The user's own plan, or the team owner's plan for a Free member of a team."""
     plan = await get_plan(user_id)
     if plan != "free":
         return plan

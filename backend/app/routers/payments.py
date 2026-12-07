@@ -29,7 +29,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from pydantic import BaseModel
 
 from app.config import settings
-from app.core import coupons, email as email_mod, supa
+from app.core import coupons, email as email_mod, plans, supa
 from app.core.quota import require_user
 
 logger = logging.getLogger("aio.payments")
@@ -89,13 +89,14 @@ async def _settle(payment_id: str, order_id: str | None = None) -> dict | None:
     """Confirm a payment with Razorpay, capturing it if it's only authorized.
     Returns the fulfilment details, or None if it isn't a fully paid plan order
     of ours. Raises httpx errors when Razorpay can't be reached."""
+    await plans.load()
     payment = await _rzp("GET", f"/payments/{payment_id}")
     if not payment.get("order_id") or (order_id and payment["order_id"] != order_id):
         return None
     order = await _rzp("GET", f"/orders/{payment['order_id']}")
     notes = order.get("notes") if isinstance(order.get("notes"), dict) else {}
     user_id, plan = notes.get("user_id"), notes.get("plan")
-    if not user_id or settings.plan_amount(plan or "") is None or payment.get("amount") != order.get("amount"):
+    if not user_id or not plans.exists(plan) or payment.get("amount") != order.get("amount"):
         logger.warning("payment %s does not match a plan order", payment_id)
         return None
 
@@ -157,7 +158,7 @@ async def _grant_plan(
     current = await _current_until(user_id, plan)
     if stack and current and current > start:
         start = current
-    until = start + timedelta(days=settings.plan_period_days(plan))
+    until = start + timedelta(days=plans.period_days(plan))
     if current and current > until:
         until = current
     await supa.set_plan(user_id, plan, until.isoformat())
@@ -193,26 +194,34 @@ async def _notify_purchase(
 
 
 @router.get("/config")
-def config() -> dict:
-    """Public payment config for the checkout UI (key_id is publishable)."""
+async def config() -> dict:
+    """Public payment config for the checkout UI (key_id is publishable), with
+    every plan on sale (Admin Panel → Plans)."""
+    await plans.load()
+    on_sale = {
+        p["key"]: {"name": p["name"], "amount": p["price"], "period_days": p["period_days"]}
+        for p in plans.ordered()
+        if p["purchasable"] and p["price"] > 0
+    }
     return {
         "enabled": settings.razorpay_enabled,
         "dev_mode": _dev_mode(),
         "key_id": settings.razorpay_key_id,
         "currency": settings.razorpay_currency,
-        "period_days": settings.pro_period_days,
-        "plans": {
-            "pro": {"amount": settings.razorpay_pro_amount, "period_days": settings.pro_period_days},
-            "business": {"amount": settings.razorpay_business_amount, "period_days": settings.business_period_days},
-        },
+        "period_days": next(iter(on_sale.values()), {}).get("period_days", 30),
+        "plans": on_sale,
     }
 
 
 async def _check_plan_choice(user: dict, plan: str) -> None:
-    if settings.plan_amount(plan) is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown plan.")
-    if plan == "pro" and await supa.get_plan(user["id"]) == "business":
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You're already on Business — renew Business instead.")
+    await plans.load()
+    if plans.price(plan) is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This plan isn't available to buy right now.")
+    # Don't sell a cheaper plan over an active pricier one (it would cut access).
+    current = await supa.get_plan(user["id"])
+    if current not in (plan, plans.FREE) and plans.exists(current) and plans.resolve(current)["price"] > plans.resolve(plan)["price"]:
+        name = plans.name(current)
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"You're already on {name} — renew {name} instead.")
 
 
 @router.post("/quote")
@@ -348,7 +357,8 @@ async def dev_upgrade(body: CreateOrderIn, background: BackgroundTasks, user: di
     PAYMENTS_DEV_MODE=true and Razorpay keys are unset — refused everywhere else."""
     if not _dev_mode():
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Use checkout to upgrade.")
-    if settings.plan_amount(body.plan) is None:
+    await plans.load()
+    if not plans.exists(body.plan) or body.plan == plans.FREE:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown plan.")
     until = await _grant_plan(user["id"], body.plan)
     background.add_task(email_mod.send_purchase_thankyou, user.get("email"), body.plan, until)

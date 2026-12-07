@@ -11,7 +11,7 @@ from __future__ import annotations
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel
 
-from app.core import email as email_mod, supa
+from app.core import email as email_mod, plans, supa
 from app.core.quota import require_user
 
 router = APIRouter(prefix="/api/teams", tags=["teams"])
@@ -66,7 +66,8 @@ async def my_team(user: dict = Depends(require_user)) -> dict:
 async def shared_files(user: dict = Depends(require_user)) -> dict:
     """Files shared across the user's team (with the converter used + member).
     Gated on current Business entitlement so access drops if the owner lapses."""
-    if await supa.effective_plan(user["id"], user.get("email")) != "business":
+    await plans.load()
+    if not plans.has(await supa.effective_plan(user["id"], user.get("email")), "team_access"):
         return {"team_id": None, "files": []}
     team_id = await supa.user_team_id(user["id"])
     if not team_id:

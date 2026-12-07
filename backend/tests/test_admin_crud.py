@@ -140,7 +140,8 @@ def test_create_user_without_password_sends_invite(fake):
 )
 def test_create_user_validation(fake, body):
     assert client.post("/api/admin/users", json=body, headers=ADMIN).status_code == 422
-    assert fake.calls == []
+    # Loading the plan list (and filling an empty plans table) is fine; no user is created.
+    assert [c for c in fake.calls if c[1] != "/rest/v1/plans"] == []
 
 
 def test_update_user_keeps_other_metadata(fake):

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSubscription } from "@/hooks/use-subscription";
-import { subscriptionStatus } from "@/lib/subscription";
+import { usePlans } from "@/providers/plans-provider";
 import { useConsent } from "@/lib/consent";
 import { ADSENSE_CLIENT, ADSENSE_SLOT, USE_GOOGLE_CMP } from "@/lib/ads";
 import { cn } from "@/lib/utils";
@@ -23,8 +23,9 @@ interface AdUnitProps {
  */
 export function AdUnit({ slot, format = "auto", className, minHeight = 120 }: AdUnitProps) {
   const adSlot = slot || ADSENSE_SLOT;
-  const { plan, proUntil } = useSubscription();
-  const isPaid = subscriptionStatus(plan, proUntil).isPaid;
+  const { plan } = useSubscription();
+  const { resolve } = usePlans();
+  const plansShowAds = resolve(plan).show_ads; // Admin Panel → Plans → "Show ads"
   const consent = useConsent();
   const insRef = useRef<HTMLModElement>(null);
   const pushed = useRef(false);
@@ -33,7 +34,7 @@ export function AdUnit({ slot, format = "auto", className, minHeight = 120 }: Ad
   // With Google's CMP, ad-serving itself respects consent — so we just render.
   // Otherwise gate on our own banner's "accepted".
   const consentOk = USE_GOOGLE_CMP || consent === "accepted";
-  const show = Boolean(ADSENSE_CLIENT && adSlot) && !isPaid && consentOk;
+  const show = Boolean(ADSENSE_CLIENT && adSlot) && plansShowAds && consentOk;
 
   useEffect(() => {
     if (!show || pushed.current) return;

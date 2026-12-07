@@ -11,10 +11,13 @@ import {
 } from "@/components/ui/accordion";
 import { FAQS } from "@/lib/site-config";
 import { getSiteSettings } from "@/lib/site-settings";
+import { getPlanCatalog } from "@/lib/plan-catalog-server";
+import { fillFaqs } from "@/lib/plan-copy";
 import { cn } from "@/lib/utils";
 
 export async function FaqSection() {
-  const { contact_email } = await getSiteSettings();
+  const [{ contact_email }, plans] = await Promise.all([getSiteSettings(), getPlanCatalog()]);
+  const faqs = fillFaqs(FAQS, plans);
   return (
     <section id="faq" className="relative overflow-hidden py-16 sm:py-24">
       {/* Background accents */}
@@ -32,11 +35,11 @@ export async function FaqSection() {
 
         <div className="mt-12 rounded-2xl border border-border bg-card px-6 shadow-card">
           <Accordion type="single" collapsible className="w-full">
-            {FAQS.map((faq, i) => (
+            {faqs.map((faq, i) => (
               <AccordionItem
                 key={i}
                 value={`f-${i}`}
-                className={cn(i === FAQS.length - 1 && "border-b-0")}
+                className={cn(i === faqs.length - 1 && "border-b-0")}
               >
                 <AccordionTrigger>{faq.question}</AccordionTrigger>
                 <AccordionContent>{faq.answer}</AccordionContent>

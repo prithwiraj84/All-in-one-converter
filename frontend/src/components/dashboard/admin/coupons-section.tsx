@@ -80,8 +80,7 @@ interface FormState {
   discount_type: "percent" | "fixed";
   value: string; // percent, or rupees for fixed
   max_discount: string; // rupees
-  pro: boolean;
-  business: boolean;
+  plans: string[];
   starts_at: string;
   expires_at: string;
   max_redemptions: string;
@@ -98,8 +97,7 @@ const EMPTY: FormState = {
   discount_type: "percent",
   value: "20",
   max_discount: "",
-  pro: true,
-  business: true,
+  plans: [],
   starts_at: "",
   expires_at: "",
   max_redemptions: "",
@@ -117,8 +115,7 @@ function fromRow(c: CouponRow): FormState {
     discount_type: c.discount_type,
     value: c.discount_type === "percent" ? String(c.discount_value) : String(c.discount_value / 100),
     max_discount: c.max_discount ? String(c.max_discount / 100) : "",
-    pro: c.plans.includes("pro"),
-    business: c.plans.includes("business"),
+    plans: [...c.plans],
     starts_at: toLocalInput(c.starts_at),
     expires_at: toLocalInput(c.expires_at),
     max_redemptions: c.max_redemptions ? String(c.max_redemptions) : "",
@@ -140,7 +137,7 @@ function toInput(f: FormState): CouponInput {
     discount_type: f.discount_type,
     discount_value: f.discount_type === "percent" ? Math.round(Number(f.value)) : rupees(f.value),
     max_discount: f.discount_type === "percent" && f.max_discount.trim() ? rupees(f.max_discount) : null,
-    plans: [...(f.pro ? (["pro"] as const) : []), ...(f.business ? (["business"] as const) : [])],
+    plans: f.plans,
     starts_at: fromLocalInput(f.starts_at),
     expires_at: fromLocalInput(f.expires_at),
     max_redemptions: intOrNull(f.max_redemptions),
@@ -162,7 +159,7 @@ function problems(f: FormState): string | null {
   if (!f.value.trim() || !Number.isFinite(v) || v <= 0) return "Enter the discount.";
   if (f.discount_type === "percent" && (v > 100 || !Number.isInteger(v))) return "Percentage must be a whole number from 1 to 100.";
   if (f.discount_type === "fixed" && v < 1) return "A fixed discount must be at least ₹1.";
-  if (!f.pro && !f.business) return "Pick at least one plan.";
+  if (!f.plans.length) return "Pick at least one plan.";
   if (f.starts_at && f.expires_at && new Date(f.expires_at) <= new Date(f.starts_at)) return "The end date must be after the start date.";
   for (const n of [f.max_redemptions, f.max_per_user]) {
     if (n.trim() && (!Number.isInteger(Number(n)) || Number(n) < 1)) return "Limits must be whole numbers (1 or more), or blank for no limit.";
@@ -197,12 +194,14 @@ function CouponDialog({
   open,
   editing,
   prices,
+  names,
   onOpenChange,
   onSaved,
 }: {
   open: boolean;
   editing: CouponRow | null;
   prices: Record<string, number>;
+  names: Record<string, string>;
   onOpenChange: (o: boolean) => void;
   onSaved: () => void;
 }) {
@@ -213,7 +212,7 @@ function CouponDialog({
 
   React.useEffect(() => {
     if (open) {
-      setF(editing ? fromRow(editing) : { ...EMPTY, code: randomCode() });
+      setF(editing ? fromRow(editing) : { ...EMPTY, code: randomCode(), plans: Object.keys(prices) });
       setError(null);
     }
   }, [open, editing]);
@@ -325,10 +324,15 @@ function CouponDialog({
 
             <Section title="Plans">
               <div className="flex flex-wrap gap-4">
-                {(["pro", "business"] as const).map((p) => (
+                {Object.keys(prices).map((p) => (
                   <label key={p} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-medium text-slate-800">
-                    <input type="checkbox" checked={f[p]} onChange={(e) => set(p, e.target.checked)} className="h-4 w-4 accent-[hsl(var(--primary))]" />
-                    {p === "pro" ? "Pro" : "Business"}
+                    <input
+                      type="checkbox"
+                      checked={f.plans.includes(p)}
+                      onChange={(e) => set("plans", e.target.checked ? [...f.plans, p] : f.plans.filter((x) => x !== p))}
+                      className="h-4 w-4 accent-[hsl(var(--primary))]"
+                    />
+                    {names[p] ?? p}
                     {prices[p] ? <span className="font-normal text-slate-400">({formatPrice(prices[p])})</span> : null}
                   </label>
                 ))}
@@ -337,7 +341,7 @@ function CouponDialog({
                 <div className="flex flex-wrap gap-2">
                   {preview.plans.map((p) => (
                     <span key={p} className="rounded-lg bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800">
-                      {p === "pro" ? "Pro" : "Business"}: <span className="text-emerald-600 line-through">{formatPrice(prices[p] ?? 0)}</span>{" "}
+                      {names[p] ?? p}: <span className="text-emerald-600 line-through">{formatPrice(prices[p] ?? 0)}</span>{" "}
                       →{" "}
                       <b>{priceAfter(preview, prices[p] ?? 0) === 0 ? "Free" : formatPrice(priceAfter(preview, prices[p] ?? 0))}</b>
                     </span>
@@ -489,6 +493,7 @@ export function CouponsSection({ refreshKey }: { refreshKey: number }) {
 
   const all = data?.coupons ?? [];
   const prices = data?.prices ?? {};
+  const names = data?.plan_names ?? {};
   const term = q.toLowerCase();
   const list = all.filter(
     (c) =>
@@ -572,7 +577,7 @@ export function CouponsSection({ refreshKey }: { refreshKey: number }) {
                 <td className="px-4 py-3">
                   <p className="font-medium text-slate-900">{couponLabel(c)}</p>
                   <p className="text-xs text-slate-400">
-                    {c.plans.map((p) => (p === "pro" ? "Pro" : "Business")).join(" + ")}
+                    {c.plans.map((p) => names[p] ?? p).join(" + ")}
                     {c.max_discount ? ` · max ${formatPrice(c.max_discount)}` : ""}
                     {c.first_purchase_only ? " · first purchase" : ""}
                     {c.allowed_emails?.length ? ` · ${c.allowed_emails.length} customer${c.allowed_emails.length === 1 ? "" : "s"}` : ""}
@@ -657,6 +662,7 @@ export function CouponsSection({ refreshKey }: { refreshKey: number }) {
         open={!!dialog}
         editing={dialog?.editing ?? null}
         prices={prices}
+        names={names}
         onOpenChange={(o) => !o && setDialog(null)}
         onSaved={reload}
       />

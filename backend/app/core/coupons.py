@@ -17,13 +17,12 @@ import re
 from datetime import datetime, timezone
 
 from app.config import settings
-from app.core import admin_store as store
+from app.core import admin_store as store, plans as catalog
 from app.core.errors import AdminStoreError, ProcessingError
 
 logger = logging.getLogger("aio.coupons")
 
 CODE_RE = re.compile(r"^[A-Z0-9][A-Z0-9_-]{2,31}$")
-PAID_PLANS = ("pro", "business")
 MIN_CHARGE = 100  # Razorpay's minimum order: ₹1 (in paise)
 _FIELDS = (
     "id,code,description,discount_type,discount_value,max_discount,plans,starts_at,expires_at,"
@@ -108,9 +107,9 @@ def check(
         raise CouponError("This coupon has reached its usage limit.")
     if state == "scheduled":
         raise CouponError("This coupon isn't valid yet.")
-    plans = coupon.get("plans") or list(PAID_PLANS)
+    plans = coupon.get("plans") or catalog.paid_keys()
     if plan not in plans:
-        names = " or ".join(p.capitalize() for p in plans)
+        names = " or ".join(catalog.name(p) for p in plans)
         raise CouponError(f"This coupon only works for the {names} plan.")
     allowed = [e.lower() for e in coupon.get("allowed_emails") or []]
     if allowed and (user_email or "").lower() not in allowed:
@@ -168,9 +167,10 @@ async def _evaluate(coupon: dict, user: dict, plan: str) -> tuple[dict, int]:
 async def quote(user: dict, plan: str, code: str | None) -> dict:
     """Price `plan` for this buyer. With a code, that coupon must be valid
     (CouponError otherwise). Without one, the best auto-apply coupon is used."""
-    amount = settings.plan_amount(plan)
+    await catalog.load()
+    amount = catalog.price(plan)
     if amount is None:
-        raise CouponError("Unknown plan.")
+        raise CouponError("This plan isn't available to buy right now.")
     out = {
         "plan": plan,
         "currency": settings.razorpay_currency,

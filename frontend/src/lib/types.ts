@@ -8,7 +8,8 @@ export type ISODate = string;
 
 export type FileStatus = "uploaded" | "processing" | "ready" | "failed" | "deleted";
 export type ConversionStatus = "queued" | "processing" | "completed" | "failed";
-export type SubscriptionPlan = "free" | "pro" | "business";
+/** A plan key from the plan catalog (Admin Panel → Plans), e.g. "free", "pro". */
+export type SubscriptionPlan = string;
 
 export interface UserProfile {
   id: UUID;
@@ -87,16 +88,6 @@ export type ToolCategory =
   | "font"
   | "ai"
   | "generator";
-
-export interface PricingTier {
-  name: string;
-  price: number;
-  period: string;
-  description: string;
-  highlight?: boolean;
-  cta: string;
-  features: string[];
-}
 
 export interface FaqItem {
   question: string;

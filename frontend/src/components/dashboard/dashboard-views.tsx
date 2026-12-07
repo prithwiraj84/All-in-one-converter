@@ -35,6 +35,7 @@ import type { DashboardData, DashFile, DashConversion, DashUsage } from "@/lib/d
 import type { ReactNode } from "react";
 import { RefreshButton, DeleteFileButton } from "./dashboard-actions";
 import { UpgradeButton } from "@/components/upgrade-button";
+import { FeaturedUpgradeButton } from "@/components/featured-upgrade";
 import { subscriptionStatus } from "@/lib/subscription";
 
 /* ── Shared primitives ──────────────────────────────────────────── */
@@ -546,9 +547,7 @@ export function SettingsView({ data }: { data: DashboardData }) {
           </div>
 
           {plan === "free" ? (
-            <UpgradeButton variant="gradient" className="mt-5 w-full">
-              <Sparkles className="h-4 w-4" /> Upgrade to Pro — 2 GB storage, 1 GB files, unlimited tasks
-            </UpgradeButton>
+            <FeaturedUpgradeButton className="mt-5 h-auto w-full whitespace-normal py-2.5" />
           ) : data.isOwner ? (
             <div className="mt-5 space-y-3 rounded-xl border border-border bg-surface/50 p-4">
               <div className="flex items-center justify-between text-sm">

@@ -131,7 +131,9 @@ class Settings(BaseSettings):
 
     # Payments (Razorpay). Amounts are in the smallest currency unit (paise for
     # INR). A successful payment grants the plan for its period (renewing early
-    # stacks onto the remaining days).
+    # stacks onto the remaining days). Prices and periods are edited in Admin
+    # Panel → Plans; the *_AMOUNT / *_PERIOD_DAYS values below only seed the
+    # plans table the first time it's created.
     razorpay_key_id: str | None = None
     razorpay_key_secret: str | None = None
     razorpay_webhook_secret: str | None = None
@@ -140,6 +142,21 @@ class Settings(BaseSettings):
     razorpay_business_amount: int = 49900  # ₹499
     pro_period_days: int = 30
     business_period_days: int = 30  # ₹499/month, as shown on the pricing page
+    # Optional: import AdSense earnings into Admin Panel → Revenue (otherwise ad
+    # revenue is entered by hand). Needs the AdSense Management API enabled and
+    # an OAuth refresh token with the adsense.readonly scope — see DEPLOYMENT.md.
+    adsense_account_id: str | None = None        # pub-1234567890123456
+    google_oauth_client_id: str | None = None
+    google_oauth_client_secret: str | None = None
+    adsense_refresh_token: str | None = None
+
+    @property
+    def adsense_api_enabled(self) -> bool:
+        return bool(
+            self.adsense_account_id and self.google_oauth_client_id
+            and self.google_oauth_client_secret and self.adsense_refresh_token
+        )
+
     # Local testing only: lets signed-in users self-grant a plan while Razorpay
     # keys are unset. Never enable on a public deployment.
     payments_dev_mode: bool = False
@@ -147,15 +164,6 @@ class Settings(BaseSettings):
     @property
     def razorpay_enabled(self) -> bool:
         return bool(self.razorpay_key_id and self.razorpay_key_secret)
-
-    def plan_amount(self, plan: str) -> int | None:
-        return {"pro": self.razorpay_pro_amount, "business": self.razorpay_business_amount}.get(plan)
-
-    def plan_period_days(self, plan: str) -> int:
-        """Validity window granted per plan activation/renewal."""
-        return {"pro": self.pro_period_days, "business": self.business_period_days}.get(
-            plan, self.pro_period_days
-        )
 
     # AI tools
     # An LLM powers image captioning and (optionally) higher-quality translation.

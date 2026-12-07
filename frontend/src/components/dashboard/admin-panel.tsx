@@ -4,25 +4,11 @@ import * as React from "react";
 import {
   ShieldCheck,
   ShieldAlert,
-  Users,
-  Wrench,
-  Server,
-  ScrollText,
-  Database,
-  Triangle,
-  Activity,
-  LayoutDashboard,
   RefreshCw,
   Loader2,
   Cpu,
   MemoryStick,
   HardDrive,
-  FolderOpen,
-  UsersRound,
-  KeyRound,
-  CreditCard,
-  Palette,
-  TicketPercent,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { API_BASE } from "@/lib/api";
@@ -39,6 +25,11 @@ import { UsersSection } from "./admin/users-section";
 import { ApiKeysSection, FilesSection, PaymentsSection, TeamsSection } from "./admin/data-sections";
 import { SiteSection } from "./admin/site-section";
 import { CouponsSection } from "./admin/coupons-section";
+import { Select } from "@/components/ui/select";
+import { ADMIN_GROUPS, sectionInfo, useAdminSection } from "./admin/nav";
+import { OverviewDashboard } from "./admin/overview-section";
+import { RevenueSection } from "./admin/revenue-section";
+import { PlansSection } from "./admin/plans-section";
 
 function fmtNum(n: number | null | undefined): string {
   return n == null ? "—" : n.toLocaleString();
@@ -97,46 +88,6 @@ function Dot({ on }: { on: boolean }) {
 }
 
 /* ── sections ───────────────────────────────────────────────── */
-function Overview({ data }: { data: OverviewResp }) {
-  const s = data.stats;
-  const sys = data.system;
-  return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Total users" value={fmtNum(s.users)} sub={`${fmtNum(s.plans.pro)} Pro · ${fmtNum(s.plans.business)} Business`} />
-        <Stat label="Conversions today" value={fmtNum(s.conversions_today)} sub={`${fmtNum(s.conversions)} all-time`} />
-        <Stat label="Stored files" value={fmtNum(s.files)} sub="active + expired rows" />
-        <Stat label="Storage in use" value={s.storage_used == null ? "—" : formatBytes(s.storage_used)} sub="non-expired files" />
-      </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Gauge label="CPU" pct={sys.cpu_percent} detail={`${sys.cpu_count ?? "?"} vCPU`} icon={Cpu} />
-        <Gauge
-          label="Memory"
-          pct={sys.memory_percent}
-          detail={sys.memory_used && sys.memory_total ? `${formatBytes(sys.memory_used)} / ${formatBytes(sys.memory_total)}` : "—"}
-          icon={MemoryStick}
-        />
-        <Gauge
-          label="Disk"
-          pct={sys.disk_percent}
-          detail={sys.disk_used && sys.disk_total ? `${formatBytes(sys.disk_used)} / ${formatBytes(sys.disk_total)}` : "—"}
-          icon={HardDrive}
-        />
-      </div>
-      <Card title="Integrations">
-        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-600">
-          {Object.entries(data.integrations).map(([k, v]) => (
-            <span key={k} className="flex items-center gap-2">
-              {typeof v === "boolean" ? <Dot on={v} /> : null} {k}
-              {typeof v === "string" ? <span className="font-medium text-slate-900">: {v}</span> : null}
-            </span>
-          ))}
-        </div>
-      </Card>
-    </div>
-  );
-}
-
 function ToolsList({ tools }: { tools: ToolUse[] }) {
   const max = Math.max(1, ...tools.map((t) => t.uses));
   return (
@@ -526,26 +477,6 @@ function KV({ k, v }: { k: string; v: string }) {
 }
 
 /* ── shell ──────────────────────────────────────────────────── */
-const TABS = [
-  { key: "overview", label: "Overview", icon: LayoutDashboard },
-  { key: "site", label: "Site & app", icon: Palette },
-  { key: "users", label: "Users", icon: Users },
-  { key: "files", label: "Files", icon: FolderOpen },
-  { key: "teams", label: "Teams", icon: UsersRound },
-  { key: "keys", label: "API keys", icon: KeyRound },
-  { key: "payments", label: "Payments", icon: CreditCard },
-  { key: "coupons", label: "Coupons", icon: TicketPercent },
-  { key: "tools", label: "Tool usage", icon: Wrench },
-  { key: "system", label: "System", icon: Server },
-  { key: "observability", label: "Observability", icon: Activity },
-  { key: "logs", label: "Logs", icon: ScrollText },
-  { key: "supabase", label: "Supabase", icon: Database },
-  { key: "vercel", label: "Vercel", icon: Triangle },
-] as const;
-
-type TabKey = (typeof TABS)[number]["key"];
-
-
 /** Shown instead of the panel when access is refused (not an admin, panel
  *  disabled, or the session expired). */
 function AccessNotice({ error }: { error: AdminError }) {
@@ -562,18 +493,41 @@ function AccessNotice({ error }: { error: AdminError }) {
   );
 }
 
+/** Section switcher for phones and tablets (the sidebar takes over on desktop). */
+function SectionPicker({ value, onChange }: { value: string; onChange: (key: string) => void }) {
+  return (
+    <label className="block lg:hidden">
+      <span className="sr-only">Admin section</span>
+      <Select value={value} onChange={(e) => onChange(e.target.value)} className="h-11 bg-white font-medium">
+        {ADMIN_GROUPS.map((g) => (
+          <optgroup key={g.label} label={g.label}>
+            {g.items.map((i) => (
+              <option key={i.key} value={i.key}>
+                {i.label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </Select>
+    </label>
+  );
+}
+
 /**
- * Admin panel, shown in the dashboard (?tab=admin) to users whose email is in
- * the backend's ADMIN_EMAILS. The sidebar link is only a convenience — every
- * request is authorized again on the server.
+ * Admin panel, shown in the dashboard (?tab=admin&section=…) to users whose
+ * email is in the backend's ADMIN_EMAILS. Navigation lives in the dashboard
+ * sidebar (grouped) and, on small screens, in the picker above. Every request
+ * is authorized again on the server.
  */
 export function AdminPanel() {
-  const [tab, setTab] = React.useState<TabKey>("overview");
+  const [section, go] = useAdminSection();
+  const info = sectionInfo(section);
+  const group = ADMIN_GROUPS.find((g) => g.items.some((i) => i.key === info.key));
   const [overview, setOverview] = React.useState<OverviewResp | null>(null);
   const [tools, setTools] = React.useState<ToolUse[] | null>(null);
   const [err, setErr] = React.useState<Error | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
-  // Bumped by Refresh so the data sections reload their own lists too.
+  // Bumped by Refresh so the open section reloads its own data too.
   const [refreshKey, setRefreshKey] = React.useState(0);
 
   const refresh = React.useCallback(async () => {
@@ -601,17 +555,16 @@ export function AdminPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2.5 font-display text-2xl font-bold tracking-tight sm:text-3xl">
-            <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-gradient text-white">
-              <ShieldCheck className="h-5 w-5" />
-            </span>
-            Admin Panel
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Manage your website, users, files, payments and coupons — visible only to admin accounts.
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-primary">
+            <ShieldCheck className="h-3.5 w-3.5" /> Admin{group ? ` · ${group.label}` : ""}
           </p>
+          <h1 className="mt-1.5 flex items-center gap-2.5 font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            <info.icon className="h-6 w-6 shrink-0 text-slate-400 sm:h-7 sm:w-7" />
+            {info.label}
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm text-slate-500">{info.description}</p>
         </div>
         {!accessError && (
           <Button
@@ -621,63 +574,47 @@ export function AdminPanel() {
               setRefreshKey((k) => k + 1);
               refresh();
             }}
-            disabled={refreshing} className="self-start sm:self-auto">
+            disabled={refreshing}
+            className="shrink-0 self-start bg-white"
+          >
             <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} /> Refresh
           </Button>
         )}
-      </div>
+      </header>
 
       {accessError ? (
         <AccessNotice error={accessError} />
       ) : (
         <>
-          <nav
-            aria-label="Admin sections"
-            className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
-          >
-            {TABS.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setTab(t.key)}
-                aria-pressed={tab === t.key}
-                className={cn(
-                  "inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors",
-                  tab === t.key
-                    ? "bg-slate-900 text-white"
-                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
-                )}
-              >
-                <t.icon className="h-4 w-4" /> {t.label}
-              </button>
-            ))}
-          </nav>
+          <SectionPicker value={info.key} onChange={go} />
 
           {err && <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{err.message}</p>}
 
           {!overview ? (
             !err && (
-              <div className="flex items-center justify-center gap-2 py-20 text-slate-500">
+              <div className="flex items-center justify-center gap-2 py-24 text-slate-500">
                 <Loader2 className="h-5 w-5 animate-spin" /> Loading…
               </div>
             )
           ) : (
-            <>
-              {tab === "overview" && <Overview data={overview} />}
-              {tab === "site" && <SiteSection refreshKey={refreshKey} />}
-              {tab === "users" && <UsersSection refreshKey={refreshKey} />}
-              {tab === "files" && <FilesSection refreshKey={refreshKey} />}
-              {tab === "teams" && <TeamsSection refreshKey={refreshKey} />}
-              {tab === "keys" && <ApiKeysSection refreshKey={refreshKey} />}
-              {tab === "payments" && <PaymentsSection refreshKey={refreshKey} />}
-              {tab === "coupons" && <CouponsSection refreshKey={refreshKey} />}
-              {tab === "tools" && <ToolsList tools={tools ?? []} />}
-              {tab === "system" && <SystemSection data={overview} />}
-              {tab === "observability" && <ObservabilitySection />}
-              {tab === "logs" && <LogsSection />}
-              {tab === "supabase" && <SupabaseSection data={overview} />}
-              {tab === "vercel" && <VercelSection />}
-            </>
+            <div key={info.key} className="animate-in fade-in-0 duration-200">
+              {info.key === "overview" && <OverviewDashboard overview={overview} refreshKey={refreshKey} go={go} />}
+              {info.key === "revenue" && <RevenueSection refreshKey={refreshKey} />}
+              {info.key === "plans" && <PlansSection refreshKey={refreshKey} />}
+              {info.key === "payments" && <PaymentsSection refreshKey={refreshKey} />}
+              {info.key === "coupons" && <CouponsSection refreshKey={refreshKey} />}
+              {info.key === "users" && <UsersSection refreshKey={refreshKey} />}
+              {info.key === "teams" && <TeamsSection refreshKey={refreshKey} />}
+              {info.key === "keys" && <ApiKeysSection refreshKey={refreshKey} />}
+              {info.key === "site" && <SiteSection refreshKey={refreshKey} />}
+              {info.key === "files" && <FilesSection refreshKey={refreshKey} />}
+              {info.key === "tools" && <ToolsList tools={tools ?? []} />}
+              {info.key === "system" && <SystemSection data={overview} />}
+              {info.key === "observability" && <ObservabilitySection />}
+              {info.key === "logs" && <LogsSection />}
+              {info.key === "supabase" && <SupabaseSection data={overview} />}
+              {info.key === "vercel" && <VercelSection />}
+            </div>
           )}
         </>
       )}

@@ -22,7 +22,7 @@ import httpx
 from fastapi import HTTPException, Request, status
 
 from app.config import settings
-from app.core import supa
+from app.core import plans, supa
 
 logger = logging.getLogger("aio.quota")
 
@@ -38,20 +38,21 @@ class PlanLimits:
     daily_tasks: float  # inf = unlimited
 
 
-PLAN_LIMITS: dict[str, PlanLimits] = {
-    "free": PlanLimits("Free", 100 * _MB, 10 * _MB, 5),
-    "pro": PlanLimits("Pro", 2 * _GB, 1 * _GB, float("inf")),
-    "business": PlanLimits("Business", 20 * _GB, 5 * _GB, float("inf")),
-}
-
-
 def plan_limits(plan: str | None) -> PlanLimits:
-    return PLAN_LIMITS.get(plan or "free", PLAN_LIMITS["free"])
+    """Limits from the plan catalog (Admin Panel → Plans); unknown plans get Free's."""
+    p = plans.resolve(plan)
+    daily = p["daily_tasks"]
+    return PlanLimits(
+        p["name"],
+        p["storage_mb"] * _MB,
+        p["max_file_mb"] * _MB,
+        float("inf") if daily is None else float(daily),
+    )
 
 
 def retention_minutes_for(plan: str | None) -> int:
     """How long a plan's output files are kept before auto-deletion."""
-    return settings.file_retention_minutes if (plan or "free") == "free" else settings.paid_retention_minutes
+    return plans.retention_minutes(plan)
 
 
 @dataclass
@@ -128,12 +129,13 @@ async def require_admin(request: Request) -> dict:
 
 
 async def require_business(request: Request) -> dict:
-    """Signed-in user whose *effective* plan is Business (own plan or via a team).
-    Used to gate REST API key management — team members inherit access too."""
+    """Signed-in user whose *effective* plan (own, or inherited from a team)
+    includes REST API access. Used to gate API key management."""
     user = await require_user(request)
-    if await supa.effective_plan(user["id"], user.get("email")) != "business":
+    await plans.load()
+    if not plans.has(await supa.effective_plan(user["id"], user.get("email")), "api_access"):
         raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "This feature is available on the Business plan only."
+            status.HTTP_403_FORBIDDEN, "REST API access isn't included in your plan. Upgrade to a plan with API access."
         )
     return user
 
@@ -142,9 +144,10 @@ async def require_business_owner(request: Request) -> dict:
     """Signed-in user with their OWN Business subscription — only an owner can
     create and manage a team workspace (members can't spin up their own)."""
     user = await require_user(request)
-    if await supa.get_plan(user["id"]) != "business":
+    await plans.load()
+    if not plans.has(await supa.get_plan(user["id"]), "team_access"):
         raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "Only a Business plan owner can manage a team."
+            status.HTTP_403_FORBIDDEN, "Only the owner of a plan with team workspaces can manage a team."
         )
     return user
 
@@ -157,6 +160,7 @@ async def enforce_quota(request: Request) -> QuotaContext:
     tool = request.headers.get("x-tool-slug") or request.url.path.replace("/api/", "", 1) or None
     # Client-generated id used only to stream this job's progress (not a secret).
     pid = (request.headers.get("x-job-id") or "")[:64].strip() or None
+    await plans.load()  # cached; refreshed at most once a minute
 
     # Anonymous, or Supabase not wired up → Free limits, no per-user tracking.
     if not token or not supa.is_configured():
@@ -173,17 +177,17 @@ async def enforce_quota(request: Request) -> QuotaContext:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or revoked API key.")
         user_id = key["user_id"]
         plan = await supa.effective_plan(user_id)
-        if plan != "business":
+        if not plans.has(plan, "api_access"):
             # Count the rejection in usage analytics before bailing.
             supa.log_api_request_bg(user_id, key["id"], tool, status.HTTP_403_FORBIDDEN)
             raise HTTPException(
                 status.HTTP_403_FORBIDDEN,
-                "REST API access is available on the Business plan only.",
+                "REST API access isn't included in your plan.",
             )
         limits = plan_limits(plan)
         ctx = QuotaContext(user_id, plan, limits, tool, pid, via_api_key=True, api_key_id=key["id"])
         _quota_ctx.set(ctx)
-        # Business has unlimited daily tasks; still enforce the storage cap.
+        # API calls aren't counted against the daily task limit; storage still is.
         used_storage = await supa.storage_used(user_id)
         if used_storage is not None:
             incoming = int(request.headers.get("content-length") or 0)
@@ -224,7 +228,7 @@ async def enforce_quota(request: Request) -> QuotaContext:
             raise HTTPException(
                 status.HTTP_429_TOO_MANY_REQUESTS,
                 f"Daily limit reached: {int(limits.daily_tasks)} tasks/day on the "
-                f"{limits.label} plan. Upgrade to Pro for unlimited.",
+                f"{limits.label} plan. Upgrade your plan for more.",
             )
 
     # Storage limit — coarse upper bound from Content-Length; only reject on a
@@ -237,7 +241,7 @@ async def enforce_quota(request: Request) -> QuotaContext:
                 status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                 f"Storage limit reached ({fmt_bytes(limits.storage_bytes)} on the "
                 f"{limits.label} plan). Files auto-delete after "
-                f"{settings.file_retention_minutes} minutes, or upgrade to Pro.",
+                f"{plans.retention_minutes(plan)} minutes, or upgrade your plan.",
             )
 
     return ctx

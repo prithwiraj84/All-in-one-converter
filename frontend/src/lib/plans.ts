@@ -1,9 +1,15 @@
-import type { SubscriptionPlan } from "./types";
+import {
+  DEFAULT_PLANS,
+  formatMinutes,
+  formatRupees,
+  periodLabel,
+  resolvePlan,
+  type CatalogPlan,
+} from "./plan-catalog";
 
 const MB = 1024 * 1024;
-const GB = 1024 * MB;
 
-/** Minutes a processed file is retained before auto-deletion (mirrors backend). */
+/** Minutes a Free-plan file is retained (used for optimistic local records). */
 export const RETENTION_MINUTES = 60;
 
 export interface PlanLimits {
@@ -20,40 +26,30 @@ export interface PlanLimits {
   priceLabel: string;
 }
 
-/**
- * Plan limits — single source of truth for the whole app (quota enforcement,
- * dropzone caps, dashboard meters, pricing copy).
- */
-export const PLAN_LIMITS: Record<SubscriptionPlan, PlanLimits> = {
-  free: {
-    label: "Free",
-    storageBytes: 100 * MB,
-    maxFileBytes: 10 * MB,
-    dailyTasks: 5,
-    retentionMinutes: 60,
-    priceLabel: "Free",
-  },
-  pro: {
-    label: "Pro",
-    storageBytes: 2 * GB,
-    maxFileBytes: 1 * GB,
-    dailyTasks: Infinity,
-    retentionMinutes: 1440,
-    priceLabel: "₹99/mo",
-  },
-  business: {
-    label: "Business",
-    storageBytes: 20 * GB,
-    maxFileBytes: 5 * GB,
-    dailyTasks: Infinity,
-    retentionMinutes: 1440,
-    priceLabel: "₹499/mo",
-  },
-};
+/* The catalog the app is using right now. The root layout loads it from
+   Supabase (Admin Panel → Plans) and PlansProvider sets it here, so helpers
+   that aren't React components can read limits too. */
+let catalog: CatalogPlan[] = DEFAULT_PLANS;
 
-/** Resolve limits for a plan, defaulting to Free for unknown/missing plans. */
-export function planLimits(plan?: SubscriptionPlan | null): PlanLimits {
-  return (plan && PLAN_LIMITS[plan]) || PLAN_LIMITS.free;
+export function setPlanCatalog(plans: CatalogPlan[]): void {
+  catalog = plans;
+}
+
+export function limitsFromPlan(p: CatalogPlan): PlanLimits {
+  return {
+    label: p.name,
+    storageBytes: p.storage_mb * MB,
+    maxFileBytes: p.max_file_mb * MB,
+    dailyTasks: p.daily_tasks == null ? Infinity : p.daily_tasks,
+    retentionMinutes: p.retention_minutes,
+    priceLabel: p.price > 0 ? `${formatRupees(p.price)}/${periodLabel(p.period_days)}` : "Free",
+  };
+}
+
+/** Limits for a plan, defaulting to Free for unknown/missing plans. Pass
+ *  `plans` when you have a fresher list (e.g. on the server). */
+export function planLimits(plan?: string | null, plans: CatalogPlan[] = catalog): PlanLimits {
+  return limitsFromPlan(resolvePlan(plans, plan));
 }
 
 /** Render a task quota, showing "Unlimited" for the infinite tier. */
@@ -61,11 +57,7 @@ export function formatTaskQuota(n: number): string {
   return Number.isFinite(n) ? String(n) : "Unlimited";
 }
 
-/** Render a retention window: "1 day" / "2 days" / "60 minutes". */
+/** Render a retention window: "1 day" / "3 hours" / "60 minutes". */
 export function formatRetention(minutes: number): string {
-  if (minutes > 0 && minutes % 1440 === 0) {
-    const d = minutes / 1440;
-    return `${d} day${d === 1 ? "" : "s"}`;
-  }
-  return `${minutes} minutes`;
+  return formatMinutes(minutes);
 }

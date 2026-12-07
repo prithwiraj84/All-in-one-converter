@@ -18,7 +18,7 @@ from app.core.security import (
     SecurityHeadersMiddleware,
 )
 from app.core.storage import cleanup_expired, retention_loop
-from app.core import email, logbuffer, observability
+from app.core import email, logbuffer, observability, plans
 from app.core.reminders import reminder_loop
 from app.routers import (
     admin as admin_router,
@@ -45,6 +45,7 @@ async def lifespan(_: FastAPI):
     # Startup: capture logs for the admin panel, purge stale files, run cleanup.
     logbuffer.install()
     cleanup_expired()
+    await plans.load()  # never raises; built-in plans until Supabase answers
     tasks = [asyncio.create_task(retention_loop())]
     # Renewal-reminder loop only runs when an email provider is configured.
     if email.can_send():

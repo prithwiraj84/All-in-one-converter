@@ -10,6 +10,8 @@ import {
   FEATURED_TOOLS,
 } from "@/lib/tools-registry";
 import { FAQS, SITE } from "@/lib/site-config";
+import { getPlanCatalog } from "@/lib/plan-catalog-server";
+import { fillPlanCopy } from "@/lib/plan-copy";
 import { absoluteUrl, cn } from "@/lib/utils";
 import { Container } from "@/components/shared/container";
 import { Reveal } from "@/components/shared/reveal";
@@ -76,7 +78,7 @@ const GENERATOR_STEPS = [
 const FILE_HIGHLIGHTS = [
   "100% free with no watermark",
   "Secure, encrypted processing",
-  "Files auto-deleted after 60 minutes",
+  "Files auto-deleted after {free_retention}",
   "Works on any device",
 ];
 
@@ -99,8 +101,9 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
     .slice(0, 4);
 
   const generator = tool.workspace ? <GeneratorWorkspace kind={tool.workspace} slug={tool.slug} /> : null;
+  const plans = await getPlanCatalog();
   const steps = generator ? GENERATOR_STEPS : STEPS;
-  const highlights = generator ? GENERATOR_HIGHLIGHTS : FILE_HIGHLIGHTS;
+  const highlights = (generator ? GENERATOR_HIGHLIGHTS : FILE_HIGHLIGHTS).map((h) => fillPlanCopy(h, plans));
 
   const toolFaqs = [
     ...(tool.faqs ?? []),
@@ -117,10 +120,10 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
       : {
           question: "Are my files safe?",
           answer:
-            "Absolutely. Files are transferred over encrypted TLS connections and deleted automatically within 60 minutes. We never share or sell your data.",
+            "Absolutely. Files are transferred over encrypted TLS connections and deleted automatically {retention}. We never share or sell your data.",
         },
     ...FAQS.slice(0, 2),
-  ];
+  ].map((f) => ({ ...f, answer: fillPlanCopy(f.answer, plans) }));
 
   return (
     <>

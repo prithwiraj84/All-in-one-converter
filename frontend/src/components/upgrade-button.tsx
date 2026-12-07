@@ -7,13 +7,13 @@ import { useUser } from "@/hooks/use-user";
 import { CheckoutDialog } from "@/components/checkout/checkout-dialog";
 
 interface UpgradeButtonProps extends Omit<ButtonProps, "onClick" | "asChild"> {
-  /** Plan to buy or renew. */
-  plan?: string;
+  /** Plan to buy or renew (a key from Admin Panel → Plans). */
+  plan: string;
 }
 
 /** Opens the checkout summary (price, coupon, total) for `plan`; signed-out
  *  visitors are sent to sign in first. */
-export function UpgradeButton({ plan = "pro", children, disabled, ...props }: UpgradeButtonProps) {
+export function UpgradeButton({ plan, children, disabled, ...props }: UpgradeButtonProps) {
   const { user, loading } = useUser();
   const router = useRouter();
   const [open, setOpen] = React.useState(false);

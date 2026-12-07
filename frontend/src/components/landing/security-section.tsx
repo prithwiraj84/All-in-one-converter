@@ -5,6 +5,8 @@ import { SectionHeading } from "@/components/shared/section-heading";
 import { Reveal } from "@/components/shared/reveal";
 import { Button } from "@/components/ui/button";
 import { SECURITY_FEATURES } from "@/lib/site-config";
+import { getPlanCatalog } from "@/lib/plan-catalog-server";
+import { fillPlanCopy } from "@/lib/plan-copy";
 
 const iconMap: Record<string, LucideIcon> = {
   trash: Trash2,
@@ -13,7 +15,8 @@ const iconMap: Record<string, LucideIcon> = {
   "eye-off": EyeOff,
 };
 
-export function SecuritySection() {
+export async function SecuritySection() {
+  const plans = await getPlanCatalog();
   return (
     <section id="security" className="relative overflow-hidden py-16 sm:py-24">
       {/* Backdrop: faint grid + gradient glow */}
@@ -74,7 +77,7 @@ export function SecuritySection() {
                       {feature.title}
                     </h3>
                     <p className="text-sm leading-relaxed text-muted-foreground">
-                      {feature.description}
+                      {fillPlanCopy(feature.description, plans)}
                     </p>
                   </div>
                 </Reveal>

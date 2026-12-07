@@ -120,7 +120,7 @@ export function ApiKeysView() {
       setKeys(await listApiKeys());
       setGated(false);
     } catch (e) {
-      if ((e as Error).message.toLowerCase().includes("business")) setGated(true);
+      if (/business|api access|your plan/i.test((e as Error).message)) setGated(true);
       setKeys([]);
     }
   }, []);

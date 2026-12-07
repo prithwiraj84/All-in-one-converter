@@ -373,3 +373,70 @@ create table if not exists public.coupon_redemptions (
 );
 create index if not exists coupon_redemptions_coupon_idx on public.coupon_redemptions (coupon_id, user_id);
 alter table public.coupon_redemptions enable row level security;  -- backend only
+
+-- ── Plans (Admin Panel → Plans) ─────────────────────────────────────────────
+-- Every plan and its limits. Read by the website (public: prices and limits are
+-- shown on the pricing page) and by the backend, which enforces the limits. Only
+-- the backend (server key) can change it. The backend fills this table with the
+-- built-in Free / Pro / Business plans the first time it finds it empty.
+create table if not exists public.plans (
+  key                text primary key,                   -- e.g. 'free', 'pro', 'business'
+  name               text not null,
+  description        text not null default '',
+  price              integer not null default 0 check (price >= 0),      -- paise per period
+  period_days        integer not null default 30 check (period_days between 1 and 3650),
+  max_file_mb        integer not null check (max_file_mb > 0),
+  storage_mb         integer not null check (storage_mb > 0),
+  daily_tasks        integer check (daily_tasks is null or daily_tasks > 0),  -- null = unlimited
+  retention_minutes  integer not null check (retention_minutes > 0),
+  show_ads           boolean not null default false,
+  api_access         boolean not null default false,
+  team_access        boolean not null default false,
+  features           text[] not null default '{}',       -- bullets on the pricing card
+  cta                text not null default '',
+  badge              text not null default '',           -- e.g. 'Most popular'
+  visible            boolean not null default true,      -- shown on the pricing page
+  purchasable        boolean not null default true,      -- can be bought / renewed
+  sort_order         integer not null default 0,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now()
+);
+alter table public.plans enable row level security;
+drop policy if exists "plans_public_read" on public.plans;
+create policy "plans_public_read" on public.plans for select using (true);
+grant select on public.plans to anon, authenticated;
+
+-- Plan columns hold any plan key (not just free / pro / business), so admins
+-- can create new plans. Existing values are kept. Safe to re-run.
+do $$
+declare t text;
+begin
+  foreach t in array array['profiles', 'subscriptions', 'payments', 'coupon_redemptions'] loop
+    if exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = t and column_name = 'plan' and data_type = 'USER-DEFINED'
+    ) then
+      execute format('alter table public.%I alter column plan drop default', t);
+      execute format('alter table public.%I alter column plan type text using plan::text', t);
+    end if;
+  end loop;
+end $$;
+alter table public.profiles      alter column plan set default 'free';
+alter table public.subscriptions alter column plan set default 'free';
+
+-- ── Ad revenue (Admin Panel → Revenue) ──────────────────────────────────────
+-- Advertising earnings, entered by an admin for a day or a date range, or
+-- imported daily from the AdSense API. Amounts in paise. Backend only.
+create table if not exists public.ad_revenue (
+  id            uuid primary key default gen_random_uuid(),
+  period_start  date not null,
+  period_end    date not null,
+  amount        integer not null check (amount >= 0),
+  currency      text not null default 'INR',
+  source        text not null default 'manual' check (source in ('manual', 'adsense')),
+  note          text not null default '',
+  created_at    timestamptz not null default now(),
+  check (period_end >= period_start)
+);
+create index if not exists ad_revenue_period_idx on public.ad_revenue (period_start, period_end);
+alter table public.ad_revenue enable row level security;  -- backend only

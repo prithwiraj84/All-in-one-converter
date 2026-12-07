@@ -29,6 +29,7 @@ import {
   type RazorpayResult,
 } from "@/lib/payments";
 import { useSiteSettings } from "@/providers/site-settings-provider";
+import { usePlans } from "@/providers/plans-provider";
 
 interface RazorpayInstance {
   open: () => void;
@@ -86,7 +87,8 @@ export function CheckoutDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const site = useSiteSettings();
-  const planName = plan.charAt(0).toUpperCase() + plan.slice(1);
+  const catalogPlan = usePlans().resolve(plan);
+  const planName = catalogPlan.key === plan ? catalogPlan.name : plan.charAt(0).toUpperCase() + plan.slice(1);
   const [config, setConfig] = React.useState<PaymentConfig | null>(null);
   const [quote, setQuote] = React.useState<Quote | null>(null);
   const [loading, setLoading] = React.useState(false);
@@ -230,7 +232,7 @@ export function CheckoutDialog({
     }
   }
 
-  const days = config?.plans?.[plan]?.period_days ?? config?.period_days ?? 30;
+  const days = config?.plans?.[plan]?.period_days ?? catalogPlan.period_days ?? 30;
   const cur = quote?.currency ?? "INR";
   const typed = quote?.coupon && !quote.coupon.auto_applied;
   const canPay = !!quote && !loading && (quote.free || config?.enabled || config?.dev_mode);

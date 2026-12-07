@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SITE } from "@/lib/site-config";
 import { getSiteSettings } from "@/lib/site-settings";
+import { getPlanCatalog } from "@/lib/plan-catalog-server";
+import { retentionSummary } from "@/lib/plan-catalog";
 import { LegalPage, H2, P, UL } from "@/components/legal/legal-page";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,7 +18,9 @@ export async function generateMetadata(): Promise<Metadata> {
 const UPDATED = "November 28, 2026";
 
 export default async function PrivacyPage() {
-  const site = await getSiteSettings();
+  const [site, plans] = await Promise.all([getSiteSettings(), getPlanCatalog()]);
+  // Follows Admin Panel → Plans, so this promise always matches what the server does.
+  const retention = retentionSummary(plans);
   const name = site.site_name;
   const email = site.contact_email;
   return (
@@ -63,8 +67,8 @@ export default async function PrivacyPage() {
         </li>
         <li>
           <strong>Server-side tools auto-delete your files.</strong> Files processed on our servers are deleted
-          automatically — within <strong>60 minutes</strong> on the Free plan and <strong>1 day</strong> on paid plans —
-          after which both the upload and the result are permanently removed.
+          automatically — <strong>{retention}</strong> — after which both the upload and the result are permanently
+          removed.
         </li>
         <li>
           <strong>We do not sell your files or use them to train AI models.</strong> Your documents remain yours.

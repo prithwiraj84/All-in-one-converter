@@ -4,6 +4,8 @@ import { SITE } from "@/lib/site-config";
 import { getSiteSettings, iconUrls } from "@/lib/site-settings";
 import { PWA_EARLY_SCRIPT } from "@/lib/pwa-install";
 import { SiteSettingsProvider } from "@/providers/site-settings-provider";
+import { PlansProvider } from "@/providers/plans-provider";
+import { getPlanCatalog } from "@/lib/plan-catalog-server";
 import { PwaRegister } from "@/components/pwa/pwa-register";
 import { CouponCapture } from "@/components/checkout/coupon-capture";
 import { QueryProvider } from "@/providers/query-provider";
@@ -91,7 +93,7 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const site = await getSiteSettings();
+  const [site, plans] = await Promise.all([getSiteSettings(), getPlanCatalog()]);
   return (
     <html
       lang="en"
@@ -106,18 +108,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen bg-background font-sans antialiased">
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} forcedTheme="light">
           <SiteSettingsProvider value={site}>
-            <QueryProvider>
-              <NavProgress />
-              <ErrorReporter />
-              <WelcomeOnboard />
-              <FundingChoices />
-              <AdsenseLoader />
-              {children}
-              <Toaster />
-              <ConsentBanner />
-              <PwaRegister />
-              <CouponCapture />
-            </QueryProvider>
+            <PlansProvider value={plans}>
+              <QueryProvider>
+                <NavProgress />
+                <ErrorReporter />
+                <WelcomeOnboard />
+                <FundingChoices />
+                <AdsenseLoader />
+                {children}
+                <Toaster />
+                <ConsentBanner />
+                <PwaRegister />
+                <CouponCapture />
+              </QueryProvider>
+            </PlansProvider>
           </SiteSettingsProvider>
         </ThemeProvider>
       </body>

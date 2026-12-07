@@ -158,17 +158,3 @@ export const API_ERRORS: ApiError[] = [
   { status: 503, code: "binary_not_found", meaning: "Engine missing", when: "A required tool (FFmpeg, Tesseract, LibreOffice…) isn't installed on the server." },
   { status: 504, code: "timeout", meaning: "Timed out", when: "Processing took too long — try a smaller file." },
 ];
-
-export interface PlanQuota {
-  plan: string;
-  fileSize: string;
-  storage: string;
-  tasks: string;
-  retention: string;
-}
-
-export const PLAN_QUOTAS: PlanQuota[] = [
-  { plan: "Free", fileSize: "10 MB", storage: "100 MB", tasks: "5 / day", retention: "60 min" },
-  { plan: "Pro", fileSize: "1 GB", storage: "2 GB", tasks: "Unlimited", retention: "1 day" },
-  { plan: "Business", fileSize: "1 GB", storage: "20 GB", tasks: "Unlimited", retention: "1 day" },
-];

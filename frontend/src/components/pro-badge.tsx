@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { useSubscription } from "@/hooks/use-subscription";
 import { subscriptionStatus } from "@/lib/subscription";
 import { planLimits } from "@/lib/plans";
-import type { SubscriptionPlan } from "@/lib/types";
+import { usePlans } from "@/providers/plans-provider";
 
 /**
  * Self-contained plan badge — renders only for paid users (null otherwise), so
@@ -15,9 +15,11 @@ import type { SubscriptionPlan } from "@/lib/types";
  */
 export function ProBadge({ className }: { className?: string }) {
   const { plan, proUntil } = useSubscription();
+  const { resolve } = usePlans();
   if (!subscriptionStatus(plan, proUntil).isPaid) return null;
-  const isBusiness = plan === "business";
-  const label = planLimits(plan as SubscriptionPlan).label;
+  // Team plans get the premium "ember" style; other paid plans the brand style.
+  const isBusiness = resolve(plan).team_access;
+  const label = planLimits(plan).label;
 
   return (
     <span

@@ -144,7 +144,7 @@ export function ToolWorkspace({ slug }: { slug: string }) {
         toast.error(
           `This would exceed your ${formatBytes(limits.storageBytes)} storage on the ${limits.label} plan (${formatBytes(
             storageUsed,
-          )} already used). Files auto-delete after 60 min, or upgrade to Pro.`,
+          )} already used). Files auto-delete after ${formatRetention(limits.retentionMinutes)}, or upgrade your plan.`,
         );
         return;
       }

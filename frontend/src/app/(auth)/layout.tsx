@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck, Zap, Trash2 } from "lucide-react";
 import { Logo } from "@/components/shared/logo";
+import { getPlanCatalog } from "@/lib/plan-catalog-server";
+import { fillPlanCopy } from "@/lib/plan-copy";
 
 /** Split-screen auth shell: form on the left, brand panel on the right. */
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  const plans = await getPlanCatalog();
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       {/* Form side */}
@@ -42,7 +45,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               {[
                 { icon: Zap, text: "100+ tools, lightning fast" },
                 { icon: ShieldCheck, text: "Encrypted, private processing" },
-                { icon: Trash2, text: "Files auto-deleted in 60 minutes" },
+                { icon: Trash2, text: fillPlanCopy("Free files auto-deleted in {free_retention}", plans) },
               ].map(({ icon: Icon, text }) => (
                 <li key={text} className="flex items-center gap-3 text-white/90">
                   <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/15">

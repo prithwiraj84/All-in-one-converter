@@ -1,4 +1,4 @@
-import type { FaqItem, PricingTier, StatItem } from "./types";
+import type { FaqItem, StatItem } from "./types";
 
 export const SITE = {
   name: "All in one converter",
@@ -62,7 +62,7 @@ export const HOW_IT_WORKS = [
 export const SECURITY_FEATURES = [
   {
     title: "Automatic File Deletion",
-    description: "Every uploaded and processed file is permanently deleted within 60 minutes.",
+    description: "Every uploaded and processed file is permanently deleted {retention}.",
     icon: "trash",
   },
   {
@@ -82,54 +82,6 @@ export const SECURITY_FEATURES = [
   },
 ] as const;
 
-export const PRICING_TIERS: PricingTier[] = [
-  {
-    name: "Free",
-    price: 0,
-    period: "forever",
-    description: "Everything you need for everyday file tasks.",
-    cta: "Start Free",
-    features: [
-      "Access to all 100+ tools",
-      "Up to 10 MB per file",
-      "100 MB total storage",
-      "5 conversions per day",
-      "Files auto-delete after 60 min",
-      "Ad-supported",
-    ],
-  },
-  {
-    name: "Pro",
-    price: 99,
-    period: "month",
-    description: "For professionals who convert files every day.",
-    highlight: true,
-    cta: "Upgrade to Pro",
-    features: [
-      "Everything in Free",
-      "Up to 1 GB per file",
-      "2 GB total storage",
-      "Unlimited conversions",
-      "Files kept for 1 day",
-      "No ads, ever",
-    ],
-  },
-  {
-    name: "Business",
-    price: 499,
-    period: "month",
-    description: "For teams that need scale, an API and shared access.",
-    cta: "Upgrade to Business",
-    features: [
-      "Everything in Pro",
-      "20 GB total storage",
-      "Team workspaces & roles",
-      "REST API access",
-      "Priority email support",
-      "Custom limits & volume pricing",
-    ],
-  },
-];
 
 export const FAQS: FaqItem[] = [
   {
@@ -140,7 +92,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "Are my files safe and private?",
     answer:
-      "Absolutely. Files are transferred over encrypted TLS connections, stored in isolated buckets, and automatically deleted within 60 minutes of processing. We never share, sell or index your files.",
+      "Absolutely. Files are transferred over encrypted TLS connections, stored in isolated buckets, and automatically deleted {retention}. We never share, sell or index your files.",
   },
   {
     question: "Do I need to install any software?",
@@ -155,7 +107,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "Is there a file size limit?",
     answer:
-      "Free users can process files up to 100 MB. Pro raises this to 2 GB and Business up to 10 GB per file.",
+      "Yes, it depends on your plan — {file_limits}. See the pricing section for storage and daily limits.",
   },
   {
     question: "Can I use this on mobile?",

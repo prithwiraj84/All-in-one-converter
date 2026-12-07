@@ -14,7 +14,7 @@ import shutil
 from fastapi import APIRouter, Header, HTTPException, Request, status
 from starlette.concurrency import run_in_threadpool
 
-from app.core import cache, jobs_store, object_storage, qstash, supa, tasks
+from app.core import cache, jobs_store, object_storage, plans, qstash, supa, tasks
 from app.core.dependencies import _persist_outputs
 from app.core.quota import guess_mime
 from app.core.storage import job_dir
@@ -85,7 +85,7 @@ async def process(request: Request, upstash_signature: str | None = Header(None)
 
         user_id = payload.get("user_id")
         if user_id and result.status == "completed":
-            team_id = await supa.user_team_id(user_id) if payload.get("plan") == "business" else None
+            team_id = await supa.user_team_id(user_id) if plans.has(payload.get("plan"), "team_access") else None
             try:
                 await supa.record_conversion(
                     user_id, tool=payload.get("tool") or result.tool,

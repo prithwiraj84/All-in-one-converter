@@ -30,6 +30,11 @@ import { subscriptionStatus } from "@/lib/subscription";
 import { planLimits } from "@/lib/plans";
 import type { SubscriptionPlan } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { usePlans } from "@/providers/plans-provider";
+import { useFeaturedPlan, upgradePitch } from "@/components/featured-upgrade";
+import { AdminSidebar } from "./admin/admin-sidebar";
+import { sectionInfo } from "./admin/nav";
+import type { CatalogPlan } from "@/lib/plan-catalog";
 
 interface NavItem {
   label: string;
@@ -45,17 +50,16 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Settings", href: "/dashboard?tab=settings", icon: Settings },
 ];
 
-// Business-only sections, inserted after "Conversions" for paid Business users.
-const BUSINESS_NAV: NavItem[] = [
-  { label: "API", href: "/dashboard?tab=api", icon: KeyRound },
-  { label: "Team", href: "/dashboard?tab=team", icon: Users },
-];
+// Inserted after "Conversions" when the user's plan includes them (Admin Panel → Plans).
+const API_NAV: NavItem = { label: "API", href: "/dashboard?tab=api", icon: KeyRound };
+const TEAM_NAV: NavItem = { label: "Team", href: "/dashboard?tab=team", icon: Users };
 
 // Shown right below Settings for admin accounts (emails in the backend ADMIN_EMAILS).
 const ADMIN_NAV: NavItem = { label: "Admin Panel", href: "/dashboard?tab=admin", icon: ShieldCheck };
 
-function navItemsFor(plan: string, admin: boolean): NavItem[] {
-  const items = plan === "business" ? [...NAV_ITEMS.slice(0, 3), ...BUSINESS_NAV, ...NAV_ITEMS.slice(3)] : NAV_ITEMS;
+function navItemsFor(plan: CatalogPlan, admin: boolean): NavItem[] {
+  const extra = [...(plan.api_access ? [API_NAV] : []), ...(plan.team_access ? [TEAM_NAV] : [])];
+  const items = extra.length ? [...NAV_ITEMS.slice(0, 3), ...extra, ...NAV_ITEMS.slice(3)] : NAV_ITEMS;
   return admin ? [...items, ADMIN_NAV] : items;
 }
 
@@ -149,6 +153,7 @@ function NavList({
 
 function UpgradeCard() {
   const { plan, proUntil, owner, ready } = useSubscription();
+  const featured = useFeaturedPlan();
   const { isPaid, daysLeft, expiryLabel } = subscriptionStatus(plan, proUntil);
   const label = planLimits(plan as SubscriptionPlan).label;
 
@@ -184,20 +189,21 @@ function UpgradeCard() {
     );
   }
 
+  if (!featured) return null;
   return (
     <div className="gradient-border shadow-card">
       <div className="rounded-[calc(var(--radius)-2px)] bg-gradient-to-br from-primary/5 via-secondary/5 to-accent/5 p-4">
         <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-brand-gradient bg-[length:200%_200%] px-2.5 py-1 text-[11px] font-semibold text-white shadow-glow">
           <Sparkles className="h-3 w-3" />
-          Pro
+          {featured.name}
         </div>
         <p className="text-sm font-semibold leading-snug text-foreground">
-          Upgrade to Pro
+          Upgrade to {featured.name}
         </p>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          Unlock 2 GB files, unlimited tasks and priority processing.
+          Unlock {upgradePitch(featured)}.
         </p>
-        <UpgradeButton variant="gradient" size="sm" className="mt-3 w-full">
+        <UpgradeButton plan={featured.key} variant="gradient" size="sm" className="mt-3 w-full">
           Upgrade now
         </UpgradeButton>
       </div>
@@ -205,25 +211,15 @@ function UpgradeCard() {
   );
 }
 
-function SidebarContent({
-  items,
-  isActive,
-  onNavigate,
-}: {
-  items: NavItem[];
-  isActive: (href: string) => boolean;
-  onNavigate?: () => void;
-}) {
+function SidebarContent({ nav, showUpgrade }: { nav: React.ReactNode; showUpgrade: boolean }) {
   return (
     <>
       <div className="px-2 py-1">
         <Logo />
       </div>
-      <div className="mt-7 flex-1 overflow-y-auto">
-        <NavList items={items} isActive={isActive} onNavigate={onNavigate} />
-      </div>
+      <div className="-mx-1 mt-7 flex-1 overflow-y-auto px-1">{nav}</div>
       <div className="mt-4 space-y-3">
-        <UpgradeCard />
+        {showUpgrade && <UpgradeCard />}
         <SignOutButton variant="outline" className="w-full" />
       </div>
     </>
@@ -235,7 +231,12 @@ export function DashboardShell({ children, user }: DashboardShellProps) {
   const isActive = useIsActive();
   const initials = getInitials(user);
   const { plan, admin } = useSubscription();
-  const navItems = navItemsFor(plan, admin);
+  const { resolve } = usePlans();
+  const navItems = navItemsFor(resolve(plan), admin);
+  const searchParams = useSearchParams();
+  // While the Admin Panel is open, the sidebar shows its grouped sections.
+  const inAdmin = admin && searchParams.get("tab") === "admin";
+  const adminSection = sectionInfo(searchParams.get("section"));
 
   const userAvatar = (
     <div className="flex items-center gap-2">
@@ -260,7 +261,10 @@ export function DashboardShell({ children, user }: DashboardShellProps) {
     <div className="min-h-screen bg-surface">
       {/* Fixed left sidebar — desktop only */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-white/80 px-4 py-5 backdrop-blur lg:flex">
-        <SidebarContent items={navItems} isActive={isActive} />
+        <SidebarContent
+          nav={inAdmin ? <AdminSidebar /> : <NavList items={navItems} isActive={isActive} />}
+          showUpgrade={!inAdmin}
+        />
       </aside>
 
       {/* Mobile slide-in sidebar */}
@@ -297,10 +301,14 @@ export function DashboardShell({ children, user }: DashboardShellProps) {
                 </Button>
               </div>
               <div className="mt-6 flex-1 overflow-y-auto">
-                <NavList items={navItems} isActive={isActive} onNavigate={() => setMobileOpen(false)} />
+                {inAdmin ? (
+                  <AdminSidebar onNavigate={() => setMobileOpen(false)} />
+                ) : (
+                  <NavList items={navItems} isActive={isActive} onNavigate={() => setMobileOpen(false)} />
+                )}
               </div>
               <div className="mt-4 space-y-3">
-                <UpgradeCard />
+                {!inAdmin && <UpgradeCard />}
                 <SignOutButton variant="outline" className="w-full" />
               </div>
             </motion.aside>
@@ -333,10 +341,13 @@ export function DashboardShell({ children, user }: DashboardShellProps) {
         {/* Desktop topbar */}
         <header className="sticky top-0 z-20 hidden items-center justify-between border-b border-border bg-white/80 px-6 py-3.5 backdrop-blur lg:flex lg:px-8">
           <div className="flex flex-col">
-            <span className="text-xs font-medium text-muted-foreground">Workspace</span>
-            <h1 className="font-display text-lg font-semibold tracking-tight text-foreground">
-              Dashboard
-            </h1>
+            <span className="text-xs font-medium text-muted-foreground">{inAdmin ? "Admin Panel" : "Workspace"}</span>
+            {inAdmin ? (
+              // The admin section renders its own <h1>.
+              <p className="font-display text-lg font-semibold tracking-tight text-foreground">{adminSection.label}</p>
+            ) : (
+              <h1 className="font-display text-lg font-semibold tracking-tight text-foreground">Dashboard</h1>
+            )}
           </div>
           <div className="flex items-center gap-4">
             {newConversionButton}
@@ -346,7 +357,7 @@ export function DashboardShell({ children, user }: DashboardShellProps) {
 
         {/* Content */}
         <main className="flex-1">
-          <div className="mx-auto max-w-6xl p-6 lg:p-8">{children}</div>
+          <div className={cn("mx-auto p-4 sm:p-6 lg:p-8", inAdmin ? "max-w-7xl" : "max-w-6xl")}>{children}</div>
         </main>
       </div>
     </div>

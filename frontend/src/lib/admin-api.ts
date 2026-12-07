@@ -1,6 +1,7 @@
 import { API_BASE } from "./api";
 import { sessionToken } from "./business-api";
 import type { SiteSettings } from "./site-settings-shared";
+import type { CatalogPlan } from "./plan-catalog";
 
 export interface SystemStats {
   available: boolean;
@@ -159,7 +160,8 @@ function query(params: Record<string, string | number | null | undefined>): stri
   return out ? `?${out}` : "";
 }
 
-export type PlanName = "free" | "pro" | "business";
+/** A plan key from Admin Panel → Plans ("free", "pro", or one you created). */
+export type PlanName = string;
 
 /* ── records ──────────────────────────────────────────────────── */
 export interface FileRow {
@@ -211,7 +213,7 @@ export interface CouponInput {
   discount_type: "percent" | "fixed";
   discount_value: number;
   max_discount: number | null;
-  plans: ("pro" | "business")[];
+  plans: string[];
   starts_at: string | null;
   expires_at: string | null;
   max_redemptions: number | null;
@@ -244,6 +246,68 @@ export interface RedemptionRow {
   final_amount: number;
   currency: string;
   created_at: string;
+}
+
+export interface AdminPlan extends CatalogPlan {
+  /** People on this plan right now (expired paid plans count as Free). */
+  subscribers: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type PlanInput = Omit<CatalogPlan, "key"> & { key?: string };
+
+export interface Delta {
+  value: number;
+  previous: number;
+}
+
+export type RevenueRange = "7d" | "30d" | "90d" | "12m";
+
+export interface RevenueReport {
+  range: RevenueRange;
+  granularity: "day" | "month";
+  currency: string;
+  start: string;
+  end: string;
+  plans: { key: string; name: string }[];
+  series: { key: string; label: string; plans: Record<string, number>; ads: number; orders: number; signups: number }[];
+  kpis: {
+    revenue: Delta;
+    plan_revenue: Delta;
+    ad_revenue: Delta;
+    orders: Delta;
+    avg_order: Delta;
+    new_customers: Delta;
+    signups: Delta;
+    conversion_rate: Delta;
+    discount: Delta;
+    free_activations: Delta;
+  };
+  funnel: { signups: number; paid: number };
+  customers: { total_users: number; paying_now: number; rate: number };
+  by_plan: { key: string; name: string; revenue: number; orders: number }[];
+  coupons: { code: string; uses: number; revenue: number; discount: number }[];
+  recent: (PaymentRow & { user_email?: string | null })[];
+  ads: { adsense_api: boolean; entries: number; last_sync?: string | null };
+}
+
+export interface AdRevenueEntry {
+  id: string;
+  period_start: string;
+  period_end: string;
+  amount: number;
+  currency: string;
+  source: "manual" | "adsense";
+  note: string;
+  created_at: string;
+}
+
+export interface AdRevenueInput {
+  period_start: string;
+  period_end: string;
+  amount: number;
+  note: string;
 }
 
 export interface TeamMemberRow {
@@ -323,11 +387,29 @@ export const adminApi = {
 
   payments: () => adminFetch<{ payments: PaymentRow[]; totals: Record<string, number> }>("/payments"),
 
-  coupons: () => adminFetch<{ coupons: CouponRow[]; prices: Record<string, number> }>("/coupons"),
+  coupons: () =>
+    adminFetch<{ coupons: CouponRow[]; prices: Record<string, number>; plan_names: Record<string, string> }>("/coupons"),
   createCoupon: (body: CouponInput) => send<CouponRow>("POST", "/coupons", body),
   updateCoupon: (id: string, body: Partial<CouponInput>) => send<CouponRow>("PATCH", `/coupons/${id}`, body),
   deleteCoupon: (id: string) => send<{ ok: true }>("DELETE", `/coupons/${id}`),
   couponRedemptions: (id: string) => adminFetch<{ redemptions: RedemptionRow[] }>(`/coupons/${id}/redemptions`),
+
+  plans: () =>
+    adminFetch<{ plans: AdminPlan[]; currency: string; server_max_upload_mb: number }>("/plans"),
+  createPlan: (body: PlanInput & { key: string }) => send<CatalogPlan>("POST", "/plans", body),
+  updatePlan: (key: string, body: Partial<PlanInput>) => send<CatalogPlan>("PATCH", `/plans/${key}`, body),
+  deletePlan: (key: string) => send<{ ok: true }>("DELETE", `/plans/${key}`),
+  reorderPlans: (keys: string[]) => send<{ ok: true }>("POST", "/plans/reorder", { keys }),
+
+  revenue: (range: RevenueRange) => adminFetch<RevenueReport>(`/revenue${query({ range })}`),
+  adRevenue: () =>
+    adminFetch<{ entries: AdRevenueEntry[]; adsense: { configured: boolean; last_sync: string | null }; currency: string }>(
+      "/ad-revenue",
+    ),
+  addAdRevenue: (body: AdRevenueInput) => send<AdRevenueEntry>("POST", "/ad-revenue", body),
+  editAdRevenue: (id: string, body: AdRevenueInput) => send<AdRevenueEntry>("PATCH", `/ad-revenue/${id}`, body),
+  deleteAdRevenue: (id: string) => send<{ ok: true }>("DELETE", `/ad-revenue/${id}`),
+  syncAdsense: () => send<{ imported: number }>("POST", "/ad-revenue/sync"),
 
   site: () => adminFetch<SiteSettings>("/site"),
   saveSite: (body: Omit<SiteSettings, "icon" | "updated_at">) => send<SiteSettings>("PUT", "/site", body),

@@ -11,9 +11,10 @@ import {
   API_REFERENCE,
   RESPONSE_FIELDS,
   API_ERRORS,
-  PLAN_QUOTAS,
   type ApiEndpoint,
 } from "@/lib/api-reference";
+import { getPlanCatalog } from "@/lib/plan-catalog-server";
+import { planQuotaRows } from "@/lib/plan-copy";
 
 export const metadata: Metadata = {
   title: "REST API — Developer Documentation",
@@ -241,7 +242,9 @@ function FieldTable({ endpoint }: { endpoint: ApiEndpoint }) {
   );
 }
 
-export default function ApiDocsPage() {
+export default async function ApiDocsPage() {
+  const planCatalog = await getPlanCatalog();
+  const quotas = planQuotaRows(planCatalog);
   return (
     <Container size="wide" className="py-12">
       <div className="lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-10">
@@ -441,7 +444,7 @@ export default function ApiDocsPage() {
                   <tr><th className="px-3 py-2 font-medium">Plan</th><th className="px-3 py-2 font-medium">Max file</th><th className="px-3 py-2 font-medium">Storage</th><th className="px-3 py-2 font-medium">Tasks</th><th className="px-3 py-2 font-medium">Retention</th></tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {PLAN_QUOTAS.map((p) => (
+                  {quotas.map((p) => (
                     <tr key={p.plan}>
                       <td className="px-3 py-2 font-semibold">{p.plan}</td>
                       <td className="px-3 py-2">{p.fileSize}</td>
@@ -454,8 +457,9 @@ export default function ApiDocsPage() {
               </table>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              The API is Business-only, so daily-task limits never apply to keys. Per-file size is also bounded by the
-              server&apos;s upload ceiling.
+              The API is available on {quotas.filter((q) => q.api).map((q) => q.plan).join(" and ") || "selected"}{" "}
+              plans, and daily-task limits never apply to API keys. Per-file size is also bounded by the server&apos;s
+              upload ceiling.
             </p>
           </section>
 

@@ -3,7 +3,7 @@ import uuid
 import pytest
 
 from app.config import settings
-from app.core import supa
+from app.core import plans, supa
 from app.core.security import RateLimitMiddleware
 
 
@@ -14,6 +14,15 @@ def _own_rate_limit_bucket(monkeypatch):
     bucket — the limiter still runs, it just doesn't leak between tests."""
     key = f"test-{uuid.uuid4().hex}"
     monkeypatch.setattr(RateLimitMiddleware, "_client", lambda self, request: key)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_plan_catalog():
+    """Each test starts from the built-in plans (no cache carried between tests)."""
+    plans.reset()
+    yield
+    plans.reset()
+
 
 ADMIN_ID = "11111111-1111-4111-8111-111111111111"
 CONFIRMED = "2026-01-01T00:00:00Z"

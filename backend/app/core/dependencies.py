@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from app.config import settings
 from app.core.security import scan_for_malware, validate_upload
 from app.core.storage import job_dir, new_job_id, save_upload
+from app.core import plans
 from app.core.quota import current_quota, fmt_bytes, guess_mime, retention_minutes_for
 from app.core import cache, jobs_store, object_storage, progress, qstash, supa, tasks
 from app.schemas.jobs import JobResult
@@ -138,7 +139,7 @@ async def run_job(
                     hit = await _result_from_cache(cached, job_id)
                     if hit:
                         if ctx and ctx.user_id:
-                            team_id = await supa.user_team_id(ctx.user_id) if ctx.plan == "business" else None
+                            team_id = await supa.user_team_id(ctx.user_id) if plans.has(ctx.plan, "team_access") else None
                             try:
                                 await supa.record_conversion(
                                     ctx.user_id, tool=ctx.tool or hit.tool,
@@ -189,7 +190,7 @@ async def run_job(
         # Team members/owners (effective Business) tag the file so the team can
         # see it in the shared "Team files" view, with the converter name.
         if ctx and ctx.user_id and result.status == "completed":
-            team_id = await supa.user_team_id(ctx.user_id) if ctx.plan == "business" else None
+            team_id = await supa.user_team_id(ctx.user_id) if plans.has(ctx.plan, "team_access") else None
             try:
                 await supa.record_conversion(
                     ctx.user_id,

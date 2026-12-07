@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SITE } from "@/lib/site-config";
 import { getSiteSettings } from "@/lib/site-settings";
+import { getPlanCatalog } from "@/lib/plan-catalog-server";
+import { retentionSummary } from "@/lib/plan-catalog";
 import { LegalPage, H2, P, UL } from "@/components/legal/legal-page";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,7 +18,11 @@ export async function generateMetadata(): Promise<Metadata> {
 const UPDATED = "November 28, 2026";
 
 export default async function TermsPage() {
-  const site = await getSiteSettings();
+  const [site, plans] = await Promise.all([getSiteSettings(), getPlanCatalog()]);
+  // Retention and billing periods follow Admin Panel → Plans.
+  const retention = retentionSummary(plans);
+  const periods = [...new Set(plans.filter((p) => p.purchasable).map((p) => p.period_days))];
+  const period = periods.length === 1 ? `for ${periods[0]} days` : "for the period shown on the pricing page";
   const name = site.site_name;
   const email = site.contact_email;
   return (
@@ -60,22 +66,21 @@ export default async function TermsPage() {
       <H2>4. Your files &amp; content</H2>
       <P>
         You retain all ownership of the files you process. You grant us a limited, temporary license to store and process
-        your files <strong>only</strong> to perform the task you request, after which they are deleted automatically (within
-        60 minutes on Free, 1 day on paid plans). You are solely responsible for the files you submit and for keeping your
-        own backups.
+        your files <strong>only</strong> to perform the task you request, after which they are deleted automatically (
+        {retention}). You are solely responsible for the files you submit and for keeping your own backups.
       </P>
 
       <H2>5. Plans, billing &amp; refunds</H2>
       <UL>
         <li>
-          <strong>Free, Pro and Business plans</strong> are described on our{" "}
+          <strong>Our plans</strong> are described on our{" "}
           <Link href="/#pricing" className="text-primary underline-offset-2 hover:underline">pricing page</Link>. Limits
           (file size, daily tasks, storage, retention) apply per plan.
         </li>
         <li>
           <strong>Payments</strong> are processed securely by Razorpay. Paid plans are currently a{" "}
-          <strong>one-time purchase that grants the plan for 30 days</strong> and do not auto-renew; you may renew at any
-          time.
+          <strong>one-time purchase that grants the plan {period}</strong> and do not auto-renew; you may renew at
+          any time.
         </li>
         <li>
           <strong>Refunds.</strong> Because the Service is delivered immediately, payments are generally non-refundable

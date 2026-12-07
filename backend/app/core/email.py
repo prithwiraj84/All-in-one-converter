@@ -223,19 +223,46 @@ def _page(preheader: str, plan_badge: str, inner: str, footer_reason: str) -> st
     )
 
 
-def _perk_items(label: str) -> list[tuple[str, str, str]]:
-    storage = "20 GB storage" if label == "Business" else "2 GB storage"
+def _size(mb: int) -> str:
+    return f"{mb // 1024} GB" if mb >= 1024 and mb % 1024 == 0 else f"{mb:,} MB"
+
+
+def _retention(minutes: int) -> str:
+    if minutes % 1440 == 0:
+        d = minutes // 1440
+        return f"{d} day{'s' if d != 1 else ''}"
+    if minutes % 60 == 0:
+        h = minutes // 60
+        return f"{h} hour{'s' if h != 1 else ''}"
+    return f"{minutes} minutes"
+
+
+def _perk_items(plan_key: str | None) -> list[tuple[str, str, str]]:
+    """The plan's real limits and features (Admin Panel → Plans)."""
+    from app.core import plans
+
+    p = plans.resolve(plan_key)
+    daily = p["daily_tasks"]
     items = [
-        ("♾️", "Unlimited conversions", "#e0e7ff"),
-        ("\U0001F4E6", "Files up to 1 GB", "#dcfce7"),
-        ("\U0001F4BE", storage, "#ede9fe"),
+        ("♾️", "Unlimited conversions" if daily is None else f"{daily} conversions a day", "#e0e7ff"),
+        ("\U0001F4E6", f"Files up to {_size(p['max_file_mb'])}", "#dcfce7"),
+        ("\U0001F4BE", f"{_size(p['storage_mb'])} storage", "#ede9fe"),
         ("\U0001F9F0", "100+ tools", "#ffedd5"),
+        ("⏳", f"Files kept {_retention(p['retention_minutes'])}", "#cffafe"),
     ]
-    if label == "Business":
-        items += [("\U0001F50C", "REST API access", "#cffafe"), ("\U0001F465", "Team workspaces", "#fce7f3")]
-    else:
-        items += [("⏳", "Files kept 1 day", "#cffafe"), ("\U0001F6AB", "No ads", "#fce7f3")]
-    return items
+    if p["api_access"]:
+        items.append(("\U0001F50C", "REST API access", "#cffafe"))
+    if p["team_access"]:
+        items.append(("\U0001F465", "Team workspaces", "#fce7f3"))
+    if not p["show_ads"]:
+        items.append(("\U0001F6AB", "No ads", "#fce7f3"))
+    return items[:6]
+
+
+def _plan_name(plan_key: str | None) -> str:
+    from app.core import plans
+
+    return plans.name(plan_key or "pro")
 
 
 # ── Delivery ────────────────────────────────────────────────────────
@@ -312,9 +339,12 @@ async def send_purchase_thankyou(
     currency: str | None = None,
     order_id: str | None = None,
 ) -> bool:
-    label = (plan or "Pro").capitalize()
+    from app.core import plans
+
+    await plans.load()
+    label = _plan_name(plan)
     until = _fmt_date(until_iso)
-    days = settings.plan_period_days(plan)
+    days = plans.period_days(plan)
     cycle = "Monthly" if days == 30 else "Annual" if days == 365 else f"{days} days"
     amount_str = _fmt_amount(amount, currency or settings.razorpay_currency)
 
@@ -325,7 +355,7 @@ async def send_purchase_thankyou(
         f"Your <strong>{label}</strong> subscription is now active. You now have access to all premium "
         "features and tools.",
     )
-    feats = _features_block(f"Unlock the power of {label}", _perk_items(label))
+    feats = _features_block(f"Unlock the power of {label}", _perk_items(plan))
     rows = [
         ("Plan", f"All in one converter {label}"),
         ("Order ID", escape(order_id) if order_id else "—"),
@@ -400,12 +430,16 @@ async def send_team_invite(to_email: str, team_name: str, inviter: str | None) -
         "✉️",
         f"You&rsquo;re invited to<br>{escape(team_name)}",
         f"{who} to join the <strong>{escape(team_name)}</strong> workspace on All in one converter — "
-        "and unlock full <strong>Business</strong> access.",
+        "and share its plan&rsquo;s features with the team.",
     )
-    feats = _features_block("What you&rsquo;ll unlock", _perk_items("Business"))
+    from app.core import plans
+
+    await plans.load()
+    team_plans = plans.keys_with("team_access")
+    feats = _features_block("What you&rsquo;ll unlock", _perk_items(team_plans[-1] if team_plans else None))
     cta = _cta_block(
         "Accept invitation", f"{_app()}/signup",
-        "Sign in (or sign up) with this email and your Business access is applied automatically.",
+        "Sign in (or sign up) with this email and your team access is applied automatically.",
     )
     inner = hero + feats + cta + _help_block()
     html = _page(
@@ -429,7 +463,10 @@ async def send_team_invite(to_email: str, team_name: str, inviter: str | None) -
 
 
 async def send_expiry_reminder(to_email: str, plan: str, until_iso: str | None, days_left: int) -> bool:
-    label = (plan or "Pro").capitalize()
+    from app.core import plans
+
+    await plans.load()
+    label = _plan_name(plan)
     until = _fmt_date(until_iso)
     when = "today" if days_left <= 0 else "tomorrow" if days_left == 1 else f"in {days_left} days"
     hero = _hero(
@@ -439,7 +476,7 @@ async def send_expiry_reminder(to_email: str, plan: str, until_iso: str | None, 
         + (f" — your plan ends on <strong>{until}</strong>" if until else "")
         + ". If it lapses you simply return to Free; your files and history stay.",
     )
-    feats = _features_block(f"Keep your {label} benefits", _perk_items(label))
+    feats = _features_block(f"Keep your {label} benefits", _perk_items(plan))
     cta = _cta_block(
         f"Renew {label}", f"{_app()}/dashboard?tab=settings",
         "Renew in a couple of clicks from your dashboard.",

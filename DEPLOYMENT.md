@@ -195,6 +195,46 @@ Admin Panel → **Coupons** (re-run `schema.sql` once: it creates `coupons` and 
 - **Reports:** each coupon shows uses, discount given and revenue, with a per-customer usage history;
   the Payments tab shows the coupon used for each payment. Deleting a coupon keeps its past uses.
 
+### 3.8 Plans & pricing
+Admin Panel → **Sales → Plans & pricing**. Re-run `schema.sql` once: it creates the `plans` table and
+lets the plan columns hold any plan ID. The backend fills the table with your current Free / Pro /
+Business plans the first time (using `RAZORPAY_*_AMOUNT` and `*_PERIOD_DAYS`), so nothing changes
+until you edit something. After that, those env values are no longer used.
+
+- **Every setting per plan:** name, ID, description, badge ("Most popular"), button text, price,
+  validity (days), max file size, storage, conversions per day (or unlimited), how long files are
+  kept, ads on/off, REST API access, team workspace, the ✓ lines on the pricing card, shown on the
+  pricing page, available to buy, and the order. Create, duplicate, edit, reorder and delete plans.
+- **What follows automatically:** the pricing page, checkout, quotas, ads, the API and Team menus,
+  receipt and reminder emails, the FAQ, API docs, and the deletion times in the Privacy Policy and
+  Terms.
+- **Rules:** the Free plan can't be deleted or charged for; a plan with people on it can't be
+  deleted (hide it or move them first). Price changes apply to new purchases and renewals. Limit
+  changes apply to everyone on the plan straight away, so the editor warns you before you reduce
+  what paying customers get (your Terms promise changes apply to future purchases).
+- **Server ceiling:** a file is also limited by the backend's `MAX_UPLOAD_MB`.
+
+### 3.9 Revenue & ad earnings
+Admin Panel → **Overview → Revenue** shows plan sales per day (or month), ad revenue, orders,
+average order, new paying customers, free-to-paid conversion, sign-ups, revenue by plan and coupon
+results, compared with the previous period. Days are counted in India time.
+
+**Ad revenue** (from free-plan ads) comes from either:
+- **Entered by hand:** Revenue → *Ad revenue* → *Add earnings* (a whole month or a date range — a
+  range is spread evenly over its days in the charts). Copy the numbers from AdSense → Reports.
+- **Imported from AdSense automatically (optional):**
+  1. In [Google Cloud Console](https://console.cloud.google.com/), create a project, enable the
+     **AdSense Management API**, and create an **OAuth client ID** (type: Web application) with
+     `https://developers.google.com/oauthplayground` as an authorized redirect URI.
+  2. Open the [OAuth 2.0 Playground](https://developers.google.com/oauthplayground), click the gear
+     icon → *Use your own OAuth credentials* → paste the client ID and secret. Authorize the scope
+     `https://www.googleapis.com/auth/adsense.readonly` with the Google account that owns AdSense,
+     then *Exchange authorization code for tokens* and copy the **refresh token**.
+  3. Add to the Hugging Face Space: variables `ADSENSE_ACCOUNT_ID` (your `pub-…` publisher ID) and
+     `GOOGLE_OAUTH_CLIENT_ID`; secrets `GOOGLE_OAUTH_CLIENT_SECRET` and `ADSENSE_REFRESH_TOKEN`.
+  4. Revenue → *Import from AdSense*. After that, the last 30 days are refreshed automatically every
+     few hours whenever you open Revenue. Don't also enter the same days by hand.
+
 ---
 
 ## 4. Alternative: Render (backend)

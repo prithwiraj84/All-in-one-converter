@@ -16,7 +16,6 @@ from app.core import supa
 from app.core.errors import AdminStoreError
 
 _TIMEOUT = httpx.Timeout(20.0)
-PLANS = ("free", "pro", "business")
 SITE_ASSETS_BUCKET = "site-assets"
 
 
@@ -120,9 +119,11 @@ async def _with_emails(rows: list[dict], key: str = "user_id", field: str = "use
 
 
 def _until(plan: str, days: int | None) -> str | None:
-    if plan == "free":
+    from app.core import plans  # local: plans imports this module
+
+    if plan == plans.FREE:
         return None
-    days = days if days and days > 0 else settings.plan_period_days(plan)
+    days = days if days and days > 0 else plans.period_days(plan)
     return (datetime.now(timezone.utc) + timedelta(days=days)).isoformat()
 
 
@@ -152,7 +153,7 @@ async def list_users(q: str | None, plan: str | None, limit: int, offset: int) -
     params = {"select": "id,email,name,plan,pro_until,created_at", "order": "created_at.desc", **_page(limit, offset)}
     if term := search_term(q):
         params["or"] = f'(email.ilike."*{term}*",name.ilike."*{term}*")'
-    if plan in PLANS:
+    if plan and re.fullmatch(r"[a-z][a-z0-9_-]{0,23}", plan):
         params["plan"] = f"eq.{plan}"
     users = await _select("profiles", params)
     ids = [u["id"] for u in users]

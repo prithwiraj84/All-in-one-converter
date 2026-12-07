@@ -23,6 +23,8 @@ import {
   ErrorNote,
   Field,
   PLAN_DURATIONS,
+  usePlanOptions,
+  type PlanOption,
   PlanBadge,
   Pill,
   SearchInput,
@@ -44,7 +46,9 @@ function PlanPicker({
   onPlan,
   onDays,
   idPrefix,
+  options,
 }: {
+  options: PlanOption[];
   plan: PlanName;
   days: number;
   onPlan: (p: PlanName) => void;
@@ -55,9 +59,11 @@ function PlanPicker({
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label="Plan" htmlFor={`${idPrefix}-plan`}>
         <Select id={`${idPrefix}-plan`} value={plan} onChange={(e) => onPlan(e.target.value as PlanName)}>
-          <option value="free">Free</option>
-          <option value="pro">Pro</option>
-          <option value="business">Business</option>
+          {options.map((o) => (
+            <option key={o.key} value={o.key}>
+              {o.name}
+            </option>
+          ))}
         </Select>
       </Field>
       {plan !== "free" && (
@@ -75,8 +81,14 @@ function PlanPicker({
   );
 }
 
+/** Default validity for a plan: its own period (30 days if unknown). */
+function periodOf(options: PlanOption[], key: string | null | undefined): number {
+  return options.find((o) => o.key === key)?.period_days ?? 30;
+}
+
 /* ── Add user ───────────────────────────────────────────────── */
 function AddUserDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (o: boolean) => void; onCreated: () => void }) {
+  const planOptions = usePlanOptions();
   const [email, setEmail] = React.useState("");
   const [name, setName] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -147,7 +159,17 @@ function AddUserDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpe
             >
               <Input id="new-password" type="text" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} maxLength={72} autoComplete="new-password" placeholder="At least 6 characters" />
             </Field>
-            <PlanPicker plan={plan} days={days} onPlan={setPlan} onDays={setDays} idPrefix="new" />
+            <PlanPicker
+              options={planOptions}
+              plan={plan}
+              days={days}
+              onPlan={(p) => {
+                setPlan(p);
+                setDays(periodOf(planOptions, p));
+              }}
+              onDays={setDays}
+              idPrefix="new"
+            />
             {error && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           </DialogBody>
           <DialogFooter>
@@ -179,6 +201,7 @@ function UserDialog({
   onChanged: () => void;
   onDelete: (u: AdminUser) => void;
 }) {
+  const planOptions = usePlanOptions();
   const [detail, setDetail] = React.useState<UserDetail | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [name, setName] = React.useState("");
@@ -203,7 +226,7 @@ function UserDialog({
         setName(d.profile.name ?? "");
         setEmail(d.profile.email ?? "");
         setPlan((d.profile.plan as PlanName) ?? "free");
-        setDays(d.profile.plan === "business" ? 365 : 30);
+        setDays(periodOf(planOptions, d.profile.plan));
         if (startEditing) setTimeout(() => firstField.current?.focus(), 50);
       })
       .catch((e) => setLoadError((e as Error).message));
@@ -276,12 +299,13 @@ function UserDialog({
                     {p.plan !== "free" && p.pro_until && <span className="text-xs text-slate-500">until {fmtDate(p.pro_until)}</span>}
                   </div>
                   <PlanPicker
+                    options={planOptions}
                     plan={plan}
                     days={days}
                     onPlan={(v) => {
                       setPlan(v);
                       setPlanTouched(true);
-                      setDays(v === "business" ? 365 : 30);
+                      setDays(periodOf(planOptions, v));
                     }}
                     onDays={(d) => {
                       setDays(d);
@@ -387,6 +411,7 @@ function MiniList({
 
 /* ── Section ────────────────────────────────────────────────── */
 export function UsersSection({ refreshKey }: { refreshKey: number }) {
+  const planOptions = usePlanOptions();
   const [q, setQ] = React.useState("");
   const [plan, setPlan] = React.useState("");
   const [adding, setAdding] = React.useState(false);
@@ -424,9 +449,11 @@ export function UsersSection({ refreshKey }: { refreshKey: number }) {
         <div className="sm:w-40">
           <Select aria-label="Filter by plan" value={plan} onChange={(e) => setPlan(e.target.value)} className="h-10">
             <option value="">All plans</option>
-            <option value="free">Free</option>
-            <option value="pro">Pro</option>
-            <option value="business">Business</option>
+            {planOptions.map((o) => (
+              <option key={o.key} value={o.key}>
+                {o.name}
+              </option>
+            ))}
           </Select>
         </div>
         <Button onClick={() => setAdding(true)} className="sm:ml-auto">

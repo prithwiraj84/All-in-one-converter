@@ -1,6 +1,7 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { SubscriptionPlan } from "./types";
 import { planLimits, type PlanLimits } from "./plans";
+import { getPlanCatalog } from "./plan-catalog-server";
 import { API_BASE } from "./api";
 
 export interface DashFile {
@@ -125,7 +126,7 @@ export async function getDashboardData(
   } catch {
     /* backend unavailable → keep the profile plan */
   }
-  const limits = planLimits(plan);
+  const limits = planLimits(plan, await getPlanCatalog());
   const files = (filesRes.data ?? []) as DashFile[];
   const conversions = (conversionsRes.data ?? []) as DashConversion[];
 

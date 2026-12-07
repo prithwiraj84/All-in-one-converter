@@ -16,6 +16,8 @@ import {
   websiteSchema,
 } from "@/components/seo/structured-data";
 import { FAQS, SITE } from "@/lib/site-config";
+import { getPlanCatalog } from "@/lib/plan-catalog-server";
+import { fillFaqs } from "@/lib/plan-copy";
 
 // Force static rendering so the full marketing content is baked into the
 // initial HTML — SEO crawlers must not receive a streamed "Loading…" shell.
@@ -28,7 +30,8 @@ export const metadata: Metadata = {
   alternates: { canonical: SITE.url },
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const plans = await getPlanCatalog();
   return (
     <>
       <JsonLd
@@ -36,7 +39,7 @@ export default function HomePage() {
           organizationSchema(),
           websiteSchema(),
           softwareAppSchema({ name: SITE.name, description: SITE.description, url: SITE.url }),
-          faqSchema(FAQS),
+          faqSchema(fillFaqs(FAQS, plans)),
         ]}
       />
       <Hero />
