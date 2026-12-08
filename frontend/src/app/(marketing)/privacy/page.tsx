@@ -152,9 +152,10 @@ export default async function PrivacyPage() {
         <li>To communicate important service or account notices, including site-wide announcements.</li>
         <li>
           To send emails you&apos;d expect: a “your file is ready” note when a long conversion finishes (turn it off in
-          Settings), student verification codes, and referral reward notices.
+          Settings), student verification codes and reminders to verify again before a free student plan ends, and
+          referral reward notices.
         </li>
-        <li>To issue invoices, run the referral program and the student discount, and improve tools using your feedback.</li>
+        <li>To issue invoices, run the referral program and student benefits, and improve tools using your feedback.</li>
       </UL>
 
       <H2>6. Cookies, device storage &amp; advertising</H2>

@@ -306,12 +306,15 @@ function InvoicesCard() {
   );
 }
 
-/* ── Student discount ──────────────────────────────────────────── */
+/* ── Student plan ──────────────────────────────────────────────── */
+const REVERIFY_DAYS = 30; // offer "Verify again" this close to the end
+
 function StudentCard() {
   const [st, setSt] = React.useState<StudentStatus | null>(null);
   const [email, setEmail] = React.useState("");
   const [code, setCode] = React.useState("");
   const [sentTo, setSentTo] = React.useState<string | null>(null);
+  const [renewing, setRenewing] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -320,6 +323,9 @@ function StudentCard() {
   }, []);
 
   if (!st || !st.enabled) return null;
+  const planName = st.free_plan_name;
+  const daysLeft = st.until ? Math.ceil((new Date(st.until).getTime() - Date.now()) / 86_400_000) : 0;
+  const canRenew = st.verified && daysLeft <= REVERIFY_DAYS;
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -341,9 +347,18 @@ function StudentCard() {
     setBusy(true);
     setError(null);
     try {
-      setSt(await confirmStudent(code));
+      const next = await confirmStudent(code);
+      setSt(next);
       setSentTo(null);
-      toast.success("You're verified 🎓 — the student discount applies at checkout.");
+      setRenewing(false);
+      setCode("");
+      if (next.free_plan_name) {
+        toast.success(`You're verified 🎓 — ${next.free_plan_name} is free until ${fmtDate(next.until)}.`);
+        // Refresh so the plan shows everywhere (sidebar, limits, Plan & Usage).
+        window.setTimeout(() => window.location.reload(), 1500);
+      } else {
+        toast.success("You're verified 🎓 — the student discount applies at checkout.");
+      }
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -355,16 +370,30 @@ function StudentCard() {
     <Card className="mb-6">
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle className="flex items-center gap-2">
-          <GraduationCap className="h-4 w-4 text-primary" /> Student discount
+          <GraduationCap className="h-4 w-4 text-primary" /> {planName ? `Free ${planName} for students` : "Student discount"}
         </CardTitle>
         {st.verified && <Badge variant="success">Verified</Badge>}
       </CardHeader>
       <CardContent>
-        {st.verified ? (
-          <p className="text-sm text-muted-foreground">
-            Verified with <b className="text-foreground">{st.email}</b> until {fmtDate(st.until)}. Your student discount is applied
-            automatically at checkout.
-          </p>
+        {st.verified && !renewing && !sentTo ? (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Verified with <b className="text-foreground">{st.email}</b> until {fmtDate(st.until)}.{" "}
+              {planName ? (
+                <>
+                  You have <b className="text-foreground">{planName} free</b> until then. When it ends you return to Free
+                  (plus any days you paid for) — verify again to keep it.
+                </>
+              ) : (
+                <>Your student discount is applied automatically at checkout.</>
+              )}
+            </p>
+            {canRenew && (
+              <Button type="button" variant="outline" size="sm" onClick={() => { setEmail(st.email ?? ""); setRenewing(true); }}>
+                Verify again{daysLeft > 0 ? ` — ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}` : ""}
+              </Button>
+            )}
+          </div>
         ) : sentTo ? (
           <form onSubmit={verify} className="space-y-3">
             <p className="text-sm text-muted-foreground">
@@ -393,14 +422,22 @@ function StudentCard() {
         ) : (
           <form onSubmit={send} className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              Studying? Verify your college or university email (for example one ending in .ac.in or .edu) to get the student
-              price. Verification lasts {st.valid_months} months.
+              {renewing
+                ? `Still studying? Verify again and it lasts ${st.valid_months} months from today.`
+                : planName
+                  ? `Studying? Verify your college or university email (for example one ending in .ac.in or .edu) and get ${planName} free for ${st.valid_months} months. Verify again before it ends to keep it.`
+                  : `Studying? Verify your college or university email (for example one ending in .ac.in or .edu) to get the student price. Verification lasts ${st.valid_months} months.`}
             </p>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@college.ac.in" aria-label="Student email" />
               <Button type="submit" disabled={busy} className="shrink-0">
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />} Send code
               </Button>
+              {renewing && (
+                <Button type="button" variant="ghost" className="shrink-0" onClick={() => { setRenewing(false); setError(null); }}>
+                  Cancel
+                </Button>
+              )}
             </div>
             {error && <p className="text-sm text-red-600">{error}</p>}
           </form>

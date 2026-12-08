@@ -127,6 +127,9 @@ export interface StudentStatus {
   email: string | null;
   until: string | null;
   valid_months: number;
+  /** Plan verified students get free (null = discount coupons only). */
+  free_plan: string | null;
+  free_plan_name: string | null;
 }
 
 export const getStudent = () => json<StudentStatus>("/api/me/student");

@@ -15,6 +15,7 @@ import {
   Layers,
   LayoutDashboard,
   LineChart,
+  Mail,
   Palette,
   ScrollText,
   Server,
@@ -60,7 +61,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
     label: "Growth",
     items: [
       { key: "referrals", label: "Referrals", icon: Gift, description: "Invite-a-friend rewards: settings and every referral." },
-      { key: "students", label: "Students", icon: GraduationCap, description: "Student email verification for student discounts." },
+      { key: "students", label: "Students", icon: GraduationCap, description: "Verify student emails and give students a free plan." },
     ],
   },
   {
@@ -75,6 +76,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
     label: "Website",
     items: [
       { key: "site", label: "Site & app", icon: Palette, description: "Name, icon, colors, announcement banner and installable app." },
+      { key: "email", label: "Email", icon: Mail, description: "Check that emails are delivered instantly and send a test." },
     ],
   },
   {

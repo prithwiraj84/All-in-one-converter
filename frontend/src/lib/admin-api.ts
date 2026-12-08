@@ -379,6 +379,8 @@ export interface StudentSettings {
   enabled: boolean;
   domains: string[];
   valid_months: number;
+  /** Plan given free while verified ("" = none, coupons only). */
+  free_plan: string;
 }
 
 export interface StudentRow {
@@ -388,6 +390,24 @@ export interface StudentRow {
   student_email: string;
   student_until: string | null;
   plan: string;
+}
+
+export interface EmailStatus {
+  provider: "resend" | "smtp" | null;
+  fallback_smtp: boolean;
+  sender: string;
+  sender_domain: string | null;
+  ready: boolean;
+  problems: string[];
+}
+
+export interface EmailTestResult {
+  sent: boolean;
+  to: string;
+  seconds: number;
+  error: string | null;
+  hint: string | null;
+  status: EmailStatus;
 }
 
 export interface FeedbackSummary {
@@ -509,11 +529,14 @@ export const adminApi = {
   saveReferralSettings: (body: ReferralSettings) => send<{ settings: ReferralSettings }>("PUT", "/settings/referrals", body),
   rejectReferral: (id: string) => send<{ ok: true }>("POST", `/referrals/${id}/reject`),
 
-  students: () => adminFetch<{ settings: StudentSettings; students: StudentRow[] }>("/students"),
+  students: () =>
+    adminFetch<{ settings: StudentSettings; students: StudentRow[]; plans: { key: string; name: string }[] }>("/students"),
   saveStudentSettings: (body: StudentSettings) => send<{ settings: StudentSettings }>("PUT", "/settings/students", body),
   revokeStudent: (userId: string) => send<{ ok: true }>("DELETE", `/students/${userId}`),
 
   feedback: (days = 90) => adminFetch<FeedbackSummary>(`/feedback${query({ days })}`),
+  emailStatus: () => adminFetch<EmailStatus>("/email"),
+  sendTestEmail: (to?: string) => send<EmailTestResult>("POST", "/email/test", { to: to || null }),
 
   site: () => adminFetch<SiteSettings>("/site"),
   saveSite: (body: Omit<SiteSettings, "icon" | "updated_at">) => send<SiteSettings>("PUT", "/site", body),

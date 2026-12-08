@@ -375,7 +375,7 @@ export function StudentsSection({ refreshKey }: { refreshKey: number }) {
               checked={f.enabled}
               onChange={(v) => setF({ ...f, enabled: v })}
               label="Let students verify their school email"
-              hint="Adds a “Student discount” card to Settings."
+              hint="Adds a student card to every user's Settings."
             />
             <div className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
               <p className="flex items-center gap-1.5 font-semibold">
@@ -383,21 +383,35 @@ export function StudentsSection({ refreshKey }: { refreshKey: number }) {
               </p>
               <p className="mt-1">
                 Students enter their college email. We check it ends with an academic domain below, that the domain receives
-                mail, and send a 6-digit code to prove they use that inbox. One student email unlocks one account. Then create
-                the discount in <b>Sales → Coupons</b> with <b>Verified students only</b> and <b>Apply automatically</b> on.
+                mail, and send a 6-digit code to prove they use that inbox. One student email unlocks one account. Verified
+                students get the <b>free plan</b> below until their verification ends — then they return to Free unless they
+                verify again (we email them a few days before). Paid days are never lost. You can also offer a discount in{" "}
+                <b>Sales → Coupons</b> with <b>Verified students only</b> on.
               </p>
               <p className="mt-1 text-xs text-sky-800">
                 This proves an active school mailbox, not current enrolment — that&apos;s why verification expires and you can
-                revoke it.
+                revoke it (which also ends their free plan).
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
+            <div className="grid gap-3 sm:grid-cols-[1fr_14rem]">
               <Field label="Accepted email endings (one per line)" htmlFor="s-domains" hint="“.ac.in” matches every college on .ac.in; add a full domain (e.g. christuniversity.in) for colleges with other addresses.">
                 <Textarea id="s-domains" rows={6} value={domains} onChange={(e) => setDomains(e.target.value)} className="font-mono text-xs" />
               </Field>
-              <Field label="Verification lasts (months)" htmlFor="s-months">
-                <Input id="s-months" type="number" min={1} max={48} value={f.valid_months} onChange={(e) => setF({ ...f, valid_months: Number(e.target.value) })} />
-              </Field>
+              <div className="space-y-3">
+                <Field label="Free plan for verified students" htmlFor="s-plan">
+                  <Select id="s-plan" value={f.free_plan} onChange={(e) => setF({ ...f, free_plan: e.target.value })}>
+                    <option value="">None — coupons only</option>
+                    {(data?.plans ?? []).map((p) => (
+                      <option key={p.key} value={p.key}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Verification lasts (months)" htmlFor="s-months" hint="Also how long the free plan lasts.">
+                  <Input id="s-months" type="number" min={1} max={48} value={f.valid_months} onChange={(e) => setF({ ...f, valid_months: Number(e.target.value) })} />
+                </Field>
+              </div>
             </div>
             <SaveBar busy={busy} error={saveError} />
           </form>
@@ -424,7 +438,8 @@ export function StudentsSection({ refreshKey }: { refreshKey: number }) {
                       onClick={() =>
                         confirm({
                           title: `Revoke student status for ${s.email}?`,
-                          description: "They lose the student discount for future purchases and can verify again.",
+                          description:
+                            "Their free student plan ends now (any days they paid for stay) and student coupons stop working. They can verify again.",
                           confirmLabel: "Revoke",
                           destructive: true,
                           action: async () => {

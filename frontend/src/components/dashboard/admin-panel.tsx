@@ -24,6 +24,7 @@ import {
 import { UsersSection } from "./admin/users-section";
 import { ApiKeysSection, FilesSection, PaymentsSection, TeamsSection } from "./admin/data-sections";
 import { SiteSection } from "./admin/site-section";
+import { EmailSection } from "./admin/email-section";
 import { CouponsSection } from "./admin/coupons-section";
 import { Select } from "@/components/ui/select";
 import { ADMIN_GROUPS, sectionInfo, useAdminSection } from "./admin/nav";
@@ -612,6 +613,7 @@ export function AdminPanel() {
               {info.key === "teams" && <TeamsSection refreshKey={refreshKey} />}
               {info.key === "keys" && <ApiKeysSection refreshKey={refreshKey} />}
               {info.key === "site" && <SiteSection refreshKey={refreshKey} />}
+              {info.key === "email" && <EmailSection refreshKey={refreshKey} />}
               {info.key === "files" && <FilesSection refreshKey={refreshKey} />}
               {info.key === "tools" && <ToolsList tools={tools ?? []} />}
               {info.key === "system" && <SystemSection data={overview} />}

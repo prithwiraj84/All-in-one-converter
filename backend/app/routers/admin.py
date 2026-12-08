@@ -22,6 +22,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
 from app.core import admin_store, app_settings, coupons, invoices, logbuffer, plans, referrals, revenue, students, supa
+from app.core import email as email_mod
 from app.core.quota import require_admin
 from app.core.sysstats import system_stats
 from app.services import site_icon_service
@@ -882,6 +883,7 @@ class StudentSettingsIn(BaseModel):
     enabled: bool = False
     domains: list[str] = Field(default_factory=list, max_length=300)
     valid_months: int = Field(12, ge=1, le=48)
+    free_plan: str = Field("pro", max_length=40)  # "" = no free plan, coupons only
 
     @field_validator("domains")
     @classmethod
@@ -902,13 +904,24 @@ class StudentSettingsIn(BaseModel):
 
 @router.get("/students")
 async def list_students(_: dict = Depends(require_admin)) -> dict:
-    return {"settings": await app_settings.get("students"), "students": await students.admin_list()}
+    await plans.load()
+    return {
+        "settings": await app_settings.get("students"),
+        "students": await students.admin_list(),
+        "plans": [{"key": k, "name": p["name"]} for k, p in plans.snapshot().items() if p["price"] > 0],
+    }
 
 
 @router.put("/settings/students")
 async def save_student_settings(body: StudentSettingsIn, admin: dict = Depends(require_admin)) -> dict:
+    body.free_plan = body.free_plan.strip()
+    if body.free_plan:
+        await plans.load(force=True)
+        plan = plans.get(body.free_plan)
+        if not plan or plan["price"] <= 0:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Pick a paid plan to give students, or none.")
     saved = await app_settings.save("students", body.model_dump())
-    _audit(admin, f"updated student settings (enabled={body.enabled})")
+    _audit(admin, f"updated student settings (enabled={body.enabled}, free plan={body.free_plan or 'none'})")
     return {"settings": saved}
 
 
@@ -917,6 +930,34 @@ async def revoke_student(user_id: str, admin: dict = Depends(require_admin)) -> 
     await students.admin_revoke(_uuid(user_id, "user id"))
     _audit(admin, f"revoked student status of {user_id}")
     return {"ok": True}
+
+
+# ── Email delivery ──────────────────────────────────────────────────
+class TestEmailIn(BaseModel):
+    to: str | None = Field(None, max_length=254)
+
+    @field_validator("to")
+    @classmethod
+    def _to(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        if v and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", v):
+            raise ValueError("Enter a valid email address.")
+        return v or None
+
+
+@router.get("/email")
+async def email_status(_: dict = Depends(require_admin)) -> dict:
+    return email_mod.delivery_status()
+
+
+@router.post("/email/test")
+async def email_test(body: TestEmailIn, admin: dict = Depends(require_admin)) -> dict:
+    to = body.to or admin.get("email")
+    if not to:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enter an address to send the test to.")
+    result = await email_mod.send_test(to)
+    _audit(admin, f"sent a test email ({'delivered to Resend' if result['sent'] else 'failed'})")
+    return result
 
 
 # ── Tool feedback ───────────────────────────────────────────────────

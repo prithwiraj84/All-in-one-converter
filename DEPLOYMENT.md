@@ -254,12 +254,31 @@ sends the RBI pre-debit notice before each charge.
 friend and the inviter, when it's given (verified sign-up or first purchase) and a monthly cap. Users
 get a "Refer & earn" page with their link (`/?ref=CODE`).
 
-**Student discount** — Admin Panel → **Growth → Students**: switch on and review the accepted email
-endings. Then create a coupon with **Verified students only** + **Apply automatically**. Needs email
-sending (Resend or SMTP) for the 6-digit codes.
+**Students** — Admin Panel → **Growth → Students**: switch on and review the accepted email endings.
+Verified students get the **free plan** chosen there (Pro by default) until their verification ends
+(12 months by default); then they return to Free unless they verify again — they're emailed a few days
+before. Paid days are always kept, and revoking a student ends their free plan. Optionally also create a
+coupon with **Verified students only**. Needs email sending (Resend or SMTP) for the 6-digit codes.
 
 **"Your file is ready" emails** — sent when a conversion takes longer than `NOTIFY_AFTER_SECONDS`
 (default 90; `0` turns it off), if email sending is set up. Users can switch them off in Settings.
+
+### 3.11 Email that arrives instantly
+Two senders are involved, and both must be set up:
+
+1. **This backend (Resend)** — welcome, receipts, invoices, student codes, reminders, "file ready".
+   - In [Resend → Domains](https://resend.com/domains) add your domain and create the DNS records it
+     shows (a `resend._domainkey` TXT, an MX and a TXT on `send`) at your DNS host; wait for **Verified**.
+   - Backend secrets: `RESEND_API_KEY=re_…` and `EMAIL_FROM=All in one converter <noreply@your-domain>`
+     (an address on the verified domain).
+   - **Don't keep the default `onboarding@resend.dev`**: Resend delivers it only to the email you signed
+     up to Resend with and rejects everyone else.
+   - Check it in **Admin Panel → Website → Email** → *Send test*. It shows exactly why an email failed.
+   Emails are sent the moment something happens; a Resend rate limit or hiccup is retried within seconds.
+2. **Supabase** — confirm-email, password-reset and magic-link emails. Its built-in sender allows only a
+   few emails an hour and is often slow. **Authentication → Emails → SMTP Settings** → enable custom SMTP:
+   host `smtp.resend.com`, port `465`, username `resend`, password = your Resend API key, sender = the
+   same address as `EMAIL_FROM`. Then raise the limit in **Authentication → Rate Limits**.
 
 ---
 
@@ -305,7 +324,7 @@ Or just `docker compose up --build` for both at once (see README).
 - [ ] Put the backend behind a CDN/WAF; keep `RATE_LIMIT_PER_MINUTE` sensible (or move the limiter to Redis for multi-instance).
 - [ ] Wire the `scan_for_malware` hook (`backend/app/core/security.py`) to ClamAV / VirusTotal.
 - [ ] Use a managed object store (e.g. Supabase Storage / S3) instead of local disk if you run multiple backend instances.
-- [ ] Enable Supabase email confirmation and configure SMTP.
+- [ ] Enable Supabase email confirmation and configure SMTP (see 3.11 — Resend SMTP for instant email).
 - [ ] Set realistic per-plan upload limits and enforce them server-side.
 - [ ] Add monitoring/alerts on `/api/health` (it reports ffmpeg/tesseract/libreoffice availability).
 - [ ] Run `npm run build` and `pytest` in CI before deploying.

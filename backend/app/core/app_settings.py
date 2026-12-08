@@ -48,6 +48,8 @@ DEFAULTS: dict[str, dict] = {
         "enabled": False,
         "domains": DEFAULT_STUDENT_DOMAINS,
         "valid_months": 12,
+        # Plan given free while verified ("" = none, only "students only" coupons).
+        "free_plan": "pro",
     },
 }
 

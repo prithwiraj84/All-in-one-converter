@@ -89,6 +89,12 @@ async def get_plan(user_id: str) -> str:
             if until:
                 expires = datetime.fromisoformat(until.replace("Z", "+00:00"))
                 if expires <= datetime.now(timezone.utc):
+                    # A verified student drops to their free student plan.
+                    from app.core import students
+
+                    floor = await students.plan_floor(user_id)
+                    if floor:
+                        return floor[0]
                     # Lapsed paid plan → revert to free (self-healing, best-effort).
                     await set_plan(user_id, "free", None)
                     return "free"

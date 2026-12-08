@@ -127,10 +127,12 @@ export default async function TermsPage() {
           end the program at any time; rewards already given are not affected.
         </li>
         <li>
-          <strong>Student discount.</strong> Where offered, it requires verifying an email address issued by a school,
-          college or university that you currently use. Verification lasts for the period shown and must then be repeated.
-          One student email can be used for one account only. We may revoke the discount if verification was obtained
-          improperly or you are no longer a student.
+          <strong>Student plan and discount.</strong> Where offered, it requires verifying an email address issued by a
+          school, college or university that you currently use. Verified students may get a plan free of charge (shown in
+          your Settings) and/or student discounts, for as long as the verification lasts; it must then be repeated. When the
+          verification ends or is revoked, the free plan ends and your account returns to Free — any days you paid for are
+          kept. One student email can be used for one account only. We may revoke student benefits if verification was
+          obtained improperly or you are no longer a student. The free plan has no cash value.
         </li>
         <li>Prices and plan features may change; changes apply to future purchases.</li>
       </UL>

@@ -8,6 +8,7 @@ invite email. Senders never raise into the caller.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import smtplib
 from datetime import datetime, timezone
@@ -269,29 +270,58 @@ def _plan_name(plan_key: str | None) -> str:
 _UNSUB = f"<mailto:{SUPPORT_EMAIL}?subject=unsubscribe>"
 
 
-async def _send_resend(to: str, subject: str, html: str, text: str) -> bool:
+RESEND_TRIES = 3  # a "too many requests" or a server hiccup is retried within seconds
+
+
+def _resend_error(resp: httpx.Response) -> str:
     try:
-        async with httpx.AsyncClient(timeout=15) as client:
-            resp = await client.post(
-                "https://api.resend.com/emails",
-                headers={"Authorization": f"Bearer {settings.resend_api_key}", "Content-Type": "application/json"},
-                json={
-                    "from": settings.email_from,
-                    "to": [to],
-                    "subject": subject,
-                    "html": html,
-                    "text": text,
-                    # Deliverability: a real reply-to + List-Unsubscribe signal legitimacy.
-                    "reply_to": SUPPORT_EMAIL,
-                    "headers": {"List-Unsubscribe": _UNSUB},
-                },
-            )
-        if resp.status_code < 300:
-            return True
-        logger.warning("resend send failed: %s %s", resp.status_code, resp.text[:200])
-    except Exception:  # noqa: BLE001
-        logger.warning("resend send error", exc_info=True)
-    return False
+        body = resp.json()
+        return str(body.get("message") or body.get("error") or resp.text)[:300]
+    except ValueError:
+        return resp.text[:300] or f"HTTP {resp.status_code}"
+
+
+async def _send_resend(to: str, subject: str, html: str, text: str) -> tuple[bool, str | None]:
+    """Send through Resend straight away → (sent, error). Rate limits (429) and
+    server errors are retried after a short pause instead of losing the email."""
+    error: str | None = None
+    for attempt in range(RESEND_TRIES):
+        try:
+            async with httpx.AsyncClient(timeout=15) as client:
+                resp = await client.post(
+                    "https://api.resend.com/emails",
+                    headers={"Authorization": f"Bearer {settings.resend_api_key}", "Content-Type": "application/json"},
+                    json={
+                        "from": settings.email_from,
+                        "to": [to],
+                        "subject": subject,
+                        "html": html,
+                        "text": text,
+                        # Deliverability: a real reply-to + List-Unsubscribe signal legitimacy.
+                        "reply_to": SUPPORT_EMAIL,
+                        "headers": {"List-Unsubscribe": _UNSUB},
+                    },
+                )
+            if resp.status_code < 300:
+                return True, None
+            error = _resend_error(resp)
+            if resp.status_code != 429 and resp.status_code < 500:
+                break  # a permanent problem (e.g. unverified domain): retrying won't help
+            try:
+                wait = float(resp.headers.get("retry-after") or 0)
+            except ValueError:
+                wait = 0
+        except httpx.HTTPError as exc:
+            error, wait = f"Couldn't reach Resend ({exc.__class__.__name__}).", 0
+        if attempt < RESEND_TRIES - 1:
+            await asyncio.sleep(min(max(wait, 1.0 * (attempt + 1)), 5))
+    logger.warning("resend send failed to %s: %s", _mask(to), error)
+    return False, error
+
+
+def _mask(addr: str) -> str:
+    name, _, domain = addr.partition("@")
+    return f"{name[:2]}***@{domain}" if domain else "***"
 
 
 def _smtp_send_blocking(to: str, subject: str, html: str, text: str) -> bool:
@@ -311,22 +341,100 @@ def _smtp_send_blocking(to: str, subject: str, html: str, text: str) -> bool:
     return True
 
 
-async def _send_smtp(to: str, subject: str, html: str, text: str) -> bool:
+async def _send_smtp(to: str, subject: str, html: str, text: str) -> tuple[bool, str | None]:
     try:
-        return await run_in_threadpool(_smtp_send_blocking, to, subject, html, text)
-    except Exception:  # noqa: BLE001
+        return await run_in_threadpool(_smtp_send_blocking, to, subject, html, text), None
+    except Exception as exc:  # noqa: BLE001
         logger.warning("smtp send error", exc_info=True)
-        return False
+        return False, f"SMTP: {exc}"[:300]
+
+
+async def _deliver_detail(to: str, subject: str, html: str, text: str) -> tuple[bool, str | None]:
+    if not to:
+        return False, "No recipient."
+    errors: list[str] = []
+    if settings.resend_api_key:
+        ok, err = await _send_resend(to, subject, html, text)
+        if ok:
+            return True, None
+        errors.append(f"Resend: {err}")
+    if settings.smtp_host:
+        ok, err = await _send_smtp(to, subject, html, text)
+        if ok:
+            return True, None
+        errors.append(err or "SMTP failed.")
+    return False, " · ".join(errors) or "Email sending isn't set up (no RESEND_API_KEY or SMTP_HOST)."
 
 
 async def _deliver(to: str, subject: str, html: str, text: str) -> bool:
-    if not to:
-        return False
-    if settings.resend_api_key and await _send_resend(to, subject, html, text):
-        return True
-    if settings.smtp_host and await _send_smtp(to, subject, html, text):
-        return True
-    return False
+    return (await _deliver_detail(to, subject, html, text))[0]
+
+
+# ── Setup check (Admin Panel → Email) ───────────────────────────────
+TEST_SENDER_DOMAIN = "resend.dev"
+
+
+def sender_address() -> str:
+    raw = settings.email_from or ""
+    return (raw.rsplit("<", 1)[-1].rstrip(">").strip() if "<" in raw else raw.strip()).lower()
+
+
+def uses_test_sender() -> bool:
+    return bool(settings.resend_api_key) and sender_address().endswith("@" + TEST_SENDER_DOMAIN)
+
+
+def delivery_status() -> dict:
+    provider = "resend" if settings.resend_api_key else "smtp" if settings.smtp_host else None
+    problems: list[str] = []
+    if not provider:
+        problems.append("No email provider is set up, so no emails are sent. Add RESEND_API_KEY on the backend.")
+    if uses_test_sender():
+        problems.append(
+            "EMAIL_FROM uses Resend's test address (onboarding@resend.dev). Resend only delivers it to the email "
+            "you signed up to Resend with — everyone else's email is rejected. Verify your domain in Resend and "
+            "set EMAIL_FROM to an address on it."
+        )
+    return {
+        "provider": provider,
+        "fallback_smtp": bool(settings.resend_api_key and settings.smtp_host),
+        "sender": settings.email_from,
+        "sender_domain": sender_address().partition("@")[2] or None,
+        "ready": bool(provider) and not uses_test_sender(),
+        "problems": problems,
+    }
+
+
+def explain(error: str | None) -> str | None:
+    """Plain-language next step for the usual Resend errors."""
+    e = (error or "").lower()
+    if "only send testing emails" in e or "testing emails to your own" in e:
+        return ("You're using Resend's test sender, which only delivers to your own Resend email. Verify your domain "
+                "at resend.com/domains and set EMAIL_FROM to an address on it, e.g. noreply@yourdomain.")
+    if "domain is not verified" in e or "not verified" in e:
+        return ("The domain in EMAIL_FROM isn't verified in Resend yet. Add the DNS records Resend shows "
+                "(resend.com/domains), wait until it says Verified, then try again.")
+    if "api key is invalid" in e or "invalid api key" in e or "401" in e:
+        return "RESEND_API_KEY is wrong or was deleted. Create a new key in Resend and update the backend secret."
+    if "rate limit" in e or "too many requests" in e:
+        return "Resend's sending limit was hit. Emails are retried automatically; a paid Resend plan raises the limit."
+    if "daily" in e and "quota" in e:
+        return "Resend's daily free quota is used up. It resets tomorrow, or upgrade your Resend plan."
+    return None
+
+
+async def send_test(to_email: str) -> dict:
+    """Send a short test email right now and report exactly what happened."""
+    started = datetime.now(timezone.utc)
+    hero = _hero(
+        "✉️", "Email delivery works",
+        "This is a test from your admin panel. If it arrived within a few seconds, emails reach your users instantly.",
+    )
+    html = _page(preheader="Test email from your admin panel.", plan_badge="TEST", inner=hero,
+                 footer_reason="You are receiving this because an admin sent a test email to this address.")
+    ok, error = await _deliver_detail(to_email, "Test email — delivery works", html, "This is a test email. Delivery works.")
+    took = (datetime.now(timezone.utc) - started).total_seconds()
+    return {"sent": ok, "to": to_email, "seconds": round(took, 1), "error": error, "hint": explain(error),
+            **{"status": delivery_status()}}
 
 
 # ── Public templates ────────────────────────────────────────────────
@@ -534,6 +642,39 @@ async def send_student_code(to_email: str, code: str, minutes: int) -> bool:
     )
     text = f"Your student verification code is {code}. It expires in {minutes} minutes."
     return await _deliver(to_email, f"{code} is your student verification code", html, text)
+
+
+async def send_student_reverify(to_email: str, plan: str, until_iso: str | None, days_left: int) -> bool:
+    """The free student plan ends with the verification — ask them to verify again."""
+    from app.core import plans
+
+    await plans.load()
+    label = _plan_name(plan)
+    until = _fmt_date(until_iso)
+    when = "today" if days_left <= 0 else "tomorrow" if days_left == 1 else f"in {days_left} days"
+    hero = _hero(
+        "\U0001F393",
+        f"Your free student {label} ends {when}",
+        "Still studying? Verify your student email again to keep "
+        f"<strong>{label}</strong> free"
+        + (f" — it ends on <strong>{until}</strong>" if until else "")
+        + ". It takes a minute. If you don't, you simply return to Free; your files and history stay.",
+    )
+    cta = _cta_block(
+        "Verify again", f"{_app()}/dashboard?tab=settings",
+        "Open Settings → Student plan and enter your college email.",
+    )
+    html = _page(
+        preheader=f"Your free student {label} ends {when}. Verify again to keep it.",
+        plan_badge="STUDENT",
+        inner=hero + cta + _help_block(),
+        footer_reason="You are receiving this email because your free student plan is about to end.",
+    )
+    text = (
+        f"Your free student {label} ends {when}" + (f" (on {until})" if until else "")
+        + f".\nStill studying? Verify your student email again to keep it: {_app()}/dashboard?tab=settings"
+    )
+    return await _deliver(to_email, f"Your free student {label} ends {when}", html, text)
 
 
 async def send_referral_reward(to_email: str, days: int, plan_label: str, friend: bool) -> bool:

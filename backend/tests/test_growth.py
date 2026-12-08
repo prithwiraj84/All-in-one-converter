@@ -195,6 +195,135 @@ def test_students_only_coupon(db, monkeypatch):
     assert q["coupon"]["code"] == "STUDENT30" and q["amount"] == 6900
 
 
+# ── Free student plan ───────────────────────────────────────────────
+def verify_student(mailer, address="riya@iitb.ac.in"):
+    assert client.post("/api/me/student/start", json={"email": address}, headers=USER).status_code == 200
+    res = client.post("/api/me/student/confirm", json={"code": mailer["code"]}, headers=USER)
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def ts(v):
+    return datetime.fromisoformat(v.replace("Z", "+00:00"))
+
+
+def near(a, b, seconds=120):
+    return abs((ts(a) if isinstance(a, str) else a) - (ts(b) if isinstance(b, str) else b)).total_seconds() < seconds
+
+
+def test_verified_student_gets_free_pro_until_verification_ends(db, mailer):
+    import asyncio
+
+    asyncio.run(configure("students", enabled=True))
+    st = verify_student(mailer)
+    p = profile(db, "u-1")
+    assert st["free_plan"] == "pro" and st["free_plan_name"] == "Pro"
+    assert p["plan"] == "pro" and near(p["pro_until"], p["student_until"])
+    assert near(p["student_until"], NOW + timedelta(days=360))
+    sub = next(s for s in db.tables["subscriptions"] if s["user_id"] == "u-1")
+    assert sub["plan"] == "pro" and sub["status"] == "active"
+
+
+def test_no_free_plan_when_switched_off(db, mailer):
+    import asyncio
+
+    asyncio.run(configure("students", enabled=True, free_plan=""))
+    st = verify_student(mailer)
+    assert st["verified"] and st["free_plan"] is None and profile(db, "u-1")["plan"] == "free"
+
+
+def test_reverifying_early_only_adds_the_new_time(db, mailer):
+    import asyncio
+
+    asyncio.run(configure("students", enabled=True))
+    p = profile(db, "u-1")
+    p.update(plan="pro", pro_until=iso(days=10), student_email="riya@iitb.ac.in", student_until=iso(days=10))
+    verify_student(mailer)
+    assert near(p["pro_until"], NOW + timedelta(days=360)) and near(p["pro_until"], p["student_until"])
+
+
+def test_paid_days_are_kept_and_revoking_takes_back_only_student_days(db, mailer):
+    import asyncio
+
+    asyncio.run(configure("students", enabled=True))
+    p = profile(db, "u-1")
+    p.update(plan="pro", pro_until=iso(days=20))  # already paid for 20 days
+    verify_student(mailer)
+    assert near(p["pro_until"], NOW + timedelta(days=380))
+    asyncio.run(students.admin_revoke("u-1"))
+    assert p["student_email"] is None and p["plan"] == "pro" and near(p["pro_until"], NOW + timedelta(days=20))
+
+
+def test_revoking_a_free_student_ends_pro(db, mailer):
+    import asyncio
+
+    asyncio.run(configure("students", enabled=True))
+    verify_student(mailer)
+    asyncio.run(students.admin_revoke("u-1"))
+    p = profile(db, "u-1")
+    assert p["plan"] == "free" and p["pro_until"] is None and p["student_until"] is None
+
+
+@pytest.mark.asyncio
+async def test_other_paid_plan_is_kept_then_falls_back_to_student_plan(db, mailer):
+    await configure("students", enabled=True)
+    p = profile(db, "u-1")
+    p.update(plan="business", pro_until=iso(days=5), student_email="riya@iitb.ac.in", student_until=iso(days=300))
+    await students._grant("u-1", "pro", None, ts(p["student_until"]))
+    assert p["plan"] == "business" and near(p["pro_until"], NOW + timedelta(days=5))  # Business untouched
+    p["pro_until"] = iso(minutes=-1)  # Business lapsed
+    assert await students.plan_floor("u-1") == ("pro", ts(p["student_until"]).isoformat())
+    assert p["plan"] == "pro" and near(p["pro_until"], p["student_until"])
+
+
+@pytest.mark.asyncio
+async def test_no_fallback_once_verification_expired(db):
+    await configure("students", enabled=True)
+    profile(db, "u-1").update(plan="pro", pro_until=iso(minutes=-1), student_until=iso(minutes=-1))
+    assert await students.plan_floor("u-1") is None
+
+
+def test_admin_student_plan_setting(db):
+    base = {"enabled": True, "domains": [".ac.in"], "valid_months": 12}
+    assert client.put("/api/admin/settings/students", json={**base, "free_plan": "gold"}, headers=ADMIN).status_code == 422
+    assert client.put("/api/admin/settings/students", json={**base, "free_plan": "free"}, headers=ADMIN).status_code == 422
+    assert client.put("/api/admin/settings/students", json={**base, "free_plan": ""}, headers=ADMIN).json()["settings"]["free_plan"] == ""
+    res = client.get("/api/admin/students", headers=ADMIN).json()
+    assert {"key": "pro", "name": "Pro"} in res["plans"] and all(p["key"] != "free" for p in res["plans"])
+
+
+@pytest.mark.asyncio
+async def test_student_plan_reminder_asks_to_verify_again(db, monkeypatch):
+    from app.core import reminders
+
+    p = profile(db, "u-1")
+    p.update(plan="pro", pro_until=iso(days=2), student_until=iso(days=2))
+    sent = []
+
+    async def expiring(_days):
+        return [{"id": "u-1", "email": p["email"], "plan": "pro", "pro_until": p["pro_until"]},
+                {"id": "u-ref", "email": "ref@example.com", "plan": "pro", "pro_until": iso(days=2)}]
+
+    async def reverify(to, *a):
+        sent.append(("reverify", to))
+        return True
+
+    async def renew(to, *a):
+        sent.append(("renew", to))
+        return True
+
+    async def marked(_uid):
+        return None
+
+    monkeypatch.setattr(email, "can_send", lambda: True)
+    monkeypatch.setattr(supa, "expiring_profiles", expiring)
+    monkeypatch.setattr(supa, "mark_reminded", marked)
+    monkeypatch.setattr(email, "send_student_reverify", reverify)
+    monkeypatch.setattr(email, "send_expiry_reminder", renew)
+    assert await reminders.process_expiry_reminders() == 2
+    assert sent == [("reverify", "someone@example.com"), ("renew", "ref@example.com")]
+
+
 # ── Referrals ───────────────────────────────────────────────────────
 @pytest.fixture
 def no_mail(monkeypatch):
