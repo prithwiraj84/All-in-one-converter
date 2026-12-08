@@ -3,8 +3,7 @@
 Guards against server-side request forgery: only http(s), at most 3
 redirects (each re-checked), every host must resolve to public addresses, and
 the address actually connected to is checked again before the body is read
-(defeats DNS rebinding). Size is capped by the caller's plan, and Google Drive /
-Dropbox share links are turned into direct-download links.
+(defeats DNS rebinding). Size is capped by the caller's plan.
 """
 from __future__ import annotations
 
@@ -24,21 +23,6 @@ MAX_REDIRECTS = 3
 class ImportError_(ProcessingError):
     def __init__(self, message: str, http_status: int = 400):
         super().__init__(message, code="url_import", http_status=http_status)
-
-
-def direct_link(url: str) -> str:
-    """Share-page links → direct downloads (Google Drive, Dropbox)."""
-    m = re.match(r"https://drive\.google\.com/file/d/([\w-]+)", url)
-    if m:
-        return f"https://drive.google.com/uc?export=download&id={m.group(1)}"
-    m = re.match(r"https://drive\.google\.com/open\?id=([\w-]+)", url)
-    if m:
-        return f"https://drive.google.com/uc?export=download&id={m.group(1)}"
-    if re.match(r"https://(www\.)?dropbox\.com/", url):
-        url = re.sub(r"([?&])dl=0", r"\1dl=1", url)
-        if "dl=1" not in url and "raw=1" not in url:
-            url += ("&" if "?" in url else "?") + "dl=1"
-    return url
 
 
 def _public_ip(ip: str) -> bool:
@@ -73,7 +57,7 @@ def _filename(resp: httpx.Response, url: str) -> str:
 
 async def fetch(url: str, max_bytes: int) -> tuple[bytes, str, str]:
     """Download a public file → (bytes, filename, content type)."""
-    url = direct_link((url or "").strip())
+    url = (url or "").strip()
     for _ in range(MAX_REDIRECTS + 1):
         parts = urlparse(url)
         if parts.scheme not in ("http", "https"):
@@ -103,9 +87,6 @@ async def fetch(url: str, max_bytes: int) -> tuple[bytes, str, str]:
                     chunks.append(chunk)
                 ctype = (resp.headers.get("content-type") or "application/octet-stream").split(";")[0].strip()
                 if ctype == "text/html":
-                    raise ImportError_(
-                        "That link opens a web page, not a file. Use a direct download link (or a public "
-                        "Google Drive / Dropbox share link).", 415,
-                    )
+                    raise ImportError_("That link opens a web page, not a file. Use a direct download link.", 415)
                 return b"".join(chunks), _filename(resp, url), ctype
     raise ImportError_("That link redirects too many times.")

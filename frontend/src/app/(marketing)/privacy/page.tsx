@@ -131,22 +131,9 @@ export default async function PrivacyPage() {
       </P>
 
       <P>
-        <strong>Google Drive, Dropbox and links.</strong> If you choose to import from (or save to) Google Drive or Dropbox,
-        your browser connects directly to that service with your permission. For Google Drive we ask only for access to the
-        files you pick or save through our site (the “drive.file” permission) and use it solely to fetch those files and to
-        save results you ask us to save. We don&apos;t store your Google or Dropbox sign-in or access tokens on our
-        servers; the permission stays in your browser tab. Imported files are then handled like any other upload. Our use
-        and transfer of information received from Google APIs adheres to the{" "}
-        <a
-          href="https://developers.google.com/terms/api-services-user-data-policy"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-primary underline-offset-2 hover:underline"
-        >
-          Google API Services User Data Policy
-        </a>
-        , including the Limited Use requirements. When you import from a link, our server downloads the file at the public
-        address you provide and passes it to your browser; it isn&apos;t kept.
+        <strong>Importing from a link.</strong> When you import a file from a link, our server downloads the file at the
+        public address you provide and passes it to your browser; it isn&apos;t kept. It is then handled like any other
+        upload.
       </P>
 
       <H2>4. AI-powered tools</H2>
@@ -197,8 +184,7 @@ export default async function PrivacyPage() {
         <li><strong>Vercel</strong> — frontend hosting.</li>
         <li><strong>Razorpay</strong> — payment processing.</li>
         <li><strong>Email delivery</strong> (Resend or our own mail server) — welcome and purchase-receipt emails, team invitations and plan-expiry reminders.</li>
-        <li><strong>Google</strong> — sign-in, the Gemini AI API, Google Drive import/save (only if you use it), and (Free plan) advertising.</li>
-        <li><strong>Dropbox</strong> — importing files you choose from Dropbox (only if you use it).</li>
+        <li><strong>Google</strong> — sign-in, the Gemini AI API, and (Free plan) advertising.</li>
         <li>
           <strong>Cloudflare</strong> — public DNS lookups that check a student email&apos;s domain can receive mail (only
           the domain name, e.g. “college.ac.in”, is looked up — never your address).

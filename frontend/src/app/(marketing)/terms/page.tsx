@@ -72,8 +72,8 @@ export default async function TermsPage() {
       <P>
         <strong>Sharing and importing.</strong> When you create a share link, anyone who has the link (and the password,
         if you set one) can download that file until the link expires, reaches its download limit or you turn it off.
-        You are responsible for what you share and with whom. Only import files — from a link, Google Drive or Dropbox —
-        that you have the right to use.
+        You are responsible for what you share and with whom. Only import files from a link that you have the right to
+        use.
       </P>
 
       <H2>5. Plans, billing &amp; refunds</H2>

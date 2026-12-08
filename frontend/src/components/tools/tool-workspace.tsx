@@ -40,7 +40,7 @@ import { AdUnit } from "@/components/ads/ad-unit";
 import { ToolOptionsForm, defaultOptionValues, type OptionValues } from "./tool-options-form";
 import { ImportSources } from "./import-sources";
 import { ShareButton } from "./share-dialog";
-import { FavoriteButton, FeedbackThumbs, SaveToDriveButton } from "./result-extras";
+import { FavoriteButton, FeedbackThumbs } from "./result-extras";
 import { setDropTarget, takePendingFiles } from "@/lib/pending-files";
 
 /** Numbered step heading ("① Add your file") — ticks green once done. */
@@ -395,22 +395,13 @@ export function ToolWorkspace({ slug }: { slug: string }) {
                 </Button>
               </div>
 
-              {tool.resultType === "file" && state.result.download_url && allowDownload && !authLoading && (
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  {!isClientResult && user && (
-                    <ShareButton
-                      downloadUrl={state.result.download_url}
-                      filename={state.result.output_filename ?? "file"}
-                      size="lg"
-                      className="flex-1"
-                    />
-                  )}
-                  <SaveToDriveButton
-                    url={resolveDl(state.result.download_url)}
-                    filename={state.result.output_filename ?? "file"}
-                    className="flex-1"
-                  />
-                </div>
+              {tool.resultType === "file" && state.result.download_url && allowDownload && !authLoading && !isClientResult && user && (
+                <ShareButton
+                  downloadUrl={state.result.download_url}
+                  filename={state.result.output_filename ?? "file"}
+                  size="lg"
+                  className="w-full"
+                />
               )}
 
               <FeedbackThumbs tool={tool.slug} />

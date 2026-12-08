@@ -1,6 +1,6 @@
 /**
- * Files handed to a tool page from elsewhere ("drop a file anywhere", Google
- * Drive, Dropbox, import from link). Kept in memory only: they survive the
+ * Files handed to a tool page from elsewhere ("drop a file anywhere").
+ * Kept in memory only: they survive the
  * client-side navigation to the tool page, never a reload.
  */
 let pending: { slug: string; files: File[] } | null = null;

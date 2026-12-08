@@ -301,12 +301,6 @@ def test_expired_ticket_is_refused(shared_file):
 
 
 # ── URL import ──────────────────────────────────────────────────────
-def test_direct_links():
-    assert url_import.direct_link("https://drive.google.com/file/d/AbC_1/view?usp=sharing") == \
-        "https://drive.google.com/uc?export=download&id=AbC_1"
-    assert url_import.direct_link("https://www.dropbox.com/s/x/a.pdf?dl=0") == "https://www.dropbox.com/s/x/a.pdf?dl=1"
-
-
 @pytest.mark.parametrize("url", ["http://127.0.0.1/a.pdf", "http://10.0.0.5/a.pdf", "http://169.254.169.254/latest",
                                  "file:///etc/passwd", "ftp://example.com/a"])
 @pytest.mark.asyncio

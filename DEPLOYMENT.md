@@ -261,17 +261,6 @@ sending (Resend or SMTP) for the 6-digit codes.
 **"Your file is ready" emails** — sent when a conversion takes longer than `NOTIFY_AFTER_SECONDS`
 (default 90; `0` turns it off), if email sending is set up. Users can switch them off in Settings.
 
-**Google Drive & Dropbox** (frontend env vars on Vercel, then redeploy):
-- Google: in Google Cloud Console enable the **Google Picker API** and **Google Drive API**, create
-  an **API key** (restrict it to those two APIs and your site) and an **OAuth client ID** (Web
-  application; add your site under *Authorized JavaScript origins*). Set
-  `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_GOOGLE_API_KEY` and `NEXT_PUBLIC_GOOGLE_APP_ID` (your
-  project number). The app only asks for the `drive.file` permission (files the user picks or saves).
-  Add the scope on the OAuth consent screen and publish it.
-- Dropbox: create an app at dropbox.com/developers (Chooser), add your domain under *Chooser /
-  Saver domains*, and set `NEXT_PUBLIC_DROPBOX_APP_KEY`.
-- Without these keys the buttons simply don't appear. "Import from link" works without them.
-
 ---
 
 ## 4. Alternative: Render (backend)

@@ -1,12 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Star, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Star, ThumbsDown, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { sendFeedback } from "@/lib/account-api";
-import { googleDriveEnabled, saveToGoogleDrive } from "@/lib/cloud-pickers";
 import { useFavorites } from "@/hooks/use-favorites";
 
 /* ── Thumbs up / down after a result ───────────────────────────── */
@@ -85,34 +84,6 @@ export function FeedbackThumbs({ tool }: { tool: string }) {
         <ThumbsDown className="h-4 w-4" />
       </Button>
     </div>
-  );
-}
-
-/* ── Save a result to Google Drive ─────────────────────────────── */
-export function SaveToDriveButton({ url, filename, className }: { url: string; filename: string; className?: string }) {
-  const [busy, setBusy] = React.useState(false);
-  if (!googleDriveEnabled()) return null;
-
-  async function save() {
-    setBusy(true);
-    try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("The file isn't available any more.");
-      const link = await saveToGoogleDrive(await res.blob(), filename);
-      toast.success("Saved to your Google Drive", {
-        action: link ? { label: "Open", onClick: () => window.open(link, "_blank", "noopener") } : undefined,
-      });
-    } catch (err) {
-      toast.error((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Button type="button" variant="outline" size="lg" className={className} onClick={save} disabled={busy}>
-      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <span aria-hidden>☁️</span>} Save to Drive
-    </Button>
   );
 }
 
