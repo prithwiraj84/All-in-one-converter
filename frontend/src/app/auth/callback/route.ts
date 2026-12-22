@@ -3,6 +3,20 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 /**
+ * Redirect within this site. The Location is relative on purpose: behind a
+ * hosting proxy (Render, Docker…) `request.url` holds the server's internal
+ * address (e.g. https://0.0.0.0:10000), which a visitor can't open.
+ */
+function redirectTo(path: string) {
+  return new NextResponse(null, { status: 307, headers: { Location: path } });
+}
+
+/** Only allow paths on this site, never another host ("//evil.com", "@evil.com"). */
+function safePath(next: string | null): string {
+  return next && /^\/(?![/\\])[^\\\s]*$/.test(next) ? next : "/dashboard";
+}
+
+/**
  * OAuth / magic-link callback handler.
  *
  * Supabase redirects here with a `code` query param after the user
@@ -11,18 +25,17 @@ import { createClient } from "@/lib/supabase/server";
  * Any failure sends the user back to `/login?error=auth`.
  */
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/dashboard";
 
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error) {
-      return NextResponse.redirect(origin + next);
+      return redirectTo(safePath(searchParams.get("next")));
     }
   }
 
-  return NextResponse.redirect(origin + "/login?error=auth");
+  return redirectTo("/login?error=auth");
 }

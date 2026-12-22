@@ -5,6 +5,10 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   output: "standalone",
+  // Pin the project root: Next otherwise guesses it from lockfiles in parent
+  // folders, which moves server.js away from where the start command expects it.
+  // Vercel sets its own root.
+  ...(process.env.VERCEL ? {} : { outputFileTracingRoot: import.meta.dirname }),
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "**.supabase.co" },

@@ -9,8 +9,9 @@ export const config = {
   matcher: [
     /*
      * Match all request paths except for static assets and image files,
-     * so the auth session is refreshed on every page navigation.
+     * so the auth session is refreshed on every page navigation. The health
+     * check is skipped too: the host calls it every few seconds.
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|healthz$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

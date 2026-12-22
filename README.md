@@ -52,7 +52,7 @@
 > alternative to **iLovePDF · Smallpdf · CloudConvert · TinyWow**.
 
 <div align="center">
-  <img src="https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,fastapi,python,supabase,docker,vercel&perline=9" alt="Tech stack icons" />
+  <img src="https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,fastapi,python,supabase,docker&perline=8" alt="Tech stack icons" />
 </div>
 
 ---

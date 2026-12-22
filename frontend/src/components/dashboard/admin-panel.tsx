@@ -321,7 +321,7 @@ function SupabaseSection({ data }: { data: OverviewResp }) {
   );
 }
 
-function VercelSection() {
+function RenderSection() {
   const [count, setCount] = React.useState<number | null>(null);
   React.useEffect(() => {
     adminFetch<{ logs: LogEntry[] }>("/logs?scope=frontend&limit=400")
@@ -330,22 +330,21 @@ function VercelSection() {
   }, []);
   return (
     <div className="space-y-4">
-      <Card title="Frontend (Vercel)">
+      <Card title="Frontend (Render)">
         <p className="text-sm text-slate-600">
-          Vercel hosts the frontend <strong>serverlessly</strong> — there is no fixed server, so there is no persistent
-          CPU / RAM / disk to report (functions spin up per request and shut down). Bandwidth & invocation usage live in
-          the Vercel dashboard; what this panel captures in real time are <strong>client-side JavaScript errors</strong>
+          Render runs the website as a small Node.js server. Its CPU, memory, bandwidth, deploys and server logs are in
+          the Render dashboard. What this panel captures in real time are <strong>client-side JavaScript errors</strong>
           (see the “Logs → frontend” tab).
         </p>
         <div className="mt-4 flex items-center gap-4">
           <Stat label="Captured client errors" value={count == null ? "—" : fmtNum(count)} />
           <a
-            href="https://vercel.com/dashboard"
+            href="https://dashboard.render.com"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            Open Vercel dashboard ↗
+            Open Render dashboard ↗
           </a>
         </div>
       </Card>
@@ -620,7 +619,7 @@ export function AdminPanel() {
               {info.key === "observability" && <ObservabilitySection />}
               {info.key === "logs" && <LogsSection />}
               {info.key === "supabase" && <SupabaseSection data={overview} />}
-              {info.key === "vercel" && <VercelSection />}
+              {info.key === "render" && <RenderSection />}
             </div>
           )}
         </>

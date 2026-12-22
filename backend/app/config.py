@@ -87,6 +87,9 @@ class Settings(BaseSettings):
     # Email a renewal reminder this many days before a paid plan lapses.
     expiry_reminder_days: int = 3
     reminder_interval_hours: int = 12
+    # Request the frontend this often so a free host (Render) doesn't put it to
+    # sleep. 0 = off. Runs only with ENVIRONMENT=production.
+    frontend_keepalive_minutes: int = 10
 
     # ── Infrastructure (all OPTIONAL — each feature stays off until configured,
     # so the default behavior is unchanged). ──────────────────────────────────
@@ -197,14 +200,15 @@ class Settings(BaseSettings):
     def cors_origin_regex(self) -> str | None:
         """Extra allowed origins by pattern, complementing cors_origins_list.
 
-        - Vercel deployments (*.vercel.app) are allowed in EVERY environment, so
-          the frontend keeps working even if `ENVIRONMENT` is left unset on the
-          backend host. Per-branch preview URLs are covered too. Tighten to your
-          project — e.g. r"https://my-app[\\w-]*\\.vercel\\.app" — to lock down.
+        - The Render frontend (all-in-one-converter*.onrender.com; Render adds a
+          suffix when the name is taken) and Vercel deployments (*.vercel.app)
+          are allowed in EVERY environment, so the frontend keeps working even if
+          `ENVIRONMENT` is left unset on the backend host.
         - localhost / 127.0.0.1 (any port) is allowed only in development, where
           the Next.js dev server hops ports (3001/3002…) when 3000 is taken.
         """
         patterns = [
+            r"https://all-in-one-converter(-[a-z0-9-]+)?\.onrender\.com",
             r"https://([a-z0-9-]+\.)*vercel\.app",
             # Production custom domain (apex + any subdomain) — allowed in every
             # environment so the live site never depends on CORS_ORIGINS being set.

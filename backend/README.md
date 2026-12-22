@@ -15,7 +15,7 @@ OCR, archive, audio, video and font files. Runs `ffmpeg`, `tesseract` and
 `LibreOffice`, which is why it lives in a Docker container.
 
 This folder is deployed to **Hugging Face Spaces** (Docker SDK). The frontend
-(Next.js) is deployed separately on **Vercel** and calls this API.
+(Next.js) is deployed separately on **Render** and calls this API.
 
 ## Endpoints
 - `GET /api/health` — liveness + binary capabilities
@@ -33,7 +33,8 @@ Set these under **Settings → Variables and secrets**:
 - `ENVIRONMENT` = `production`
 - `SUPABASE_URL` = `https://<your-ref>.supabase.co`
 - `MAX_UPLOAD_MB` = `1024`
-- `CORS_ORIGINS` = your custom frontend domain (optional — every `*.vercel.app` URL is already allowed)
+- `CORS_ORIGINS` = your custom frontend domain (optional — `devprithwiraj.in`, its subdomains and the Render URL are already allowed)
+- `FRONTEND_KEEPALIVE_MINUTES` — how often the frontend is requested so Render's free plan doesn't put it to sleep (default 10, `0` = off)
 
 > Free Spaces have no persistent disk; `/app/storage` is ephemeral, which is
 > fine because processed files auto-delete after `FILE_RETENTION_MINUTES` (60).

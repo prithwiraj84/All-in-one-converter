@@ -4,6 +4,7 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Activity,
+  Cloud,
   CreditCard,
   Database,
   FileText,
@@ -20,7 +21,6 @@ import {
   ScrollText,
   Server,
   TicketPercent,
-  Triangle,
   Users,
   UsersRound,
   Wrench,
@@ -94,7 +94,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
       { key: "observability", label: "Observability", icon: Activity, description: "Error tracking and request metrics." },
       { key: "logs", label: "Logs", icon: ScrollText, description: "Recent backend, frontend and admin activity." },
       { key: "supabase", label: "Supabase", icon: Database, description: "Database, storage and auth status." },
-      { key: "vercel", label: "Vercel", icon: Triangle, description: "Frontend hosting." },
+      { key: "render", label: "Render", icon: Cloud, description: "Frontend hosting." },
     ],
   },
 ];

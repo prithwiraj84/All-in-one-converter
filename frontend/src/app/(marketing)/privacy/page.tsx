@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const UPDATED = "December 8, 2026";
+const UPDATED = "December 21, 2026";
 
 export default async function PrivacyPage() {
   const [site, plans] = await Promise.all([getSiteSettings(), getPlanCatalog()]);
@@ -182,7 +182,7 @@ export default async function PrivacyPage() {
       <UL>
         <li><strong>Supabase</strong> — authentication, database, account emails (sign-up, invitations, password reset) and file storage.</li>
         <li><strong>Hugging Face</strong> — backend hosting and file processing.</li>
-        <li><strong>Vercel</strong> — frontend hosting.</li>
+        <li><strong>Render</strong> — website (frontend) hosting.</li>
         <li><strong>Razorpay</strong> — payment processing.</li>
         <li><strong>Email delivery</strong> (Resend or our own mail server) — welcome and purchase-receipt emails, team invitations and plan-expiry reminders.</li>
         <li><strong>Google</strong> — sign-in, the Gemini AI API, and (Free plan) advertising.</li>

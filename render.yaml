@@ -1,42 +1,42 @@
 # ─────────────────────────────────────────────────────────────
-# Render Blueprint — deploys the FastAPI backend as a Docker web service.
-# The Next.js frontend is deployed separately on Vercel.
+# Render Blueprint — deploys the Next.js FRONTEND as a Node web service.
+# The FastAPI backend runs on Hugging Face Spaces and the database on Supabase.
+# Setup steps: DEPLOYMENT.md §3.2
 # Docs: https://render.com/docs/blueprint-spec
 # ─────────────────────────────────────────────────────────────
 services:
-  # ── Backend API ──────────────────────────────────────────────
   - type: web
-    name: aio-backend
-    runtime: docker
-    rootDir: backend
-    dockerContext: backend
-    dockerfilePath: Dockerfile
-    plan: free
-    healthCheckPath: /api/health
-    autoDeploy: true
-    # NOTE: Render's free tier has no persistent disk, so /app/storage is
-    # ephemeral. That's fine here — processed files auto-delete after 60 min.
-    # Upgrade to a paid plan + re-add a `disk:` block for persistent storage.
+    name: all-in-one-converter
+    runtime: node
+    region: singapore # closest to India; can't be changed after creation
+    plan: free # sleeps after 15 min idle, see DEPLOYMENT.md §3.2 ("starter" doesn't)
+    rootDir: frontend # only changes in this folder trigger a deploy
+    autoDeployTrigger: commit
+    # next.config.mjs builds a small self-contained server; it needs the public
+    # and static files next to it.
+    buildCommand: npm ci --include=dev && npm run build && cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/
+    # Render sends traffic to $PORT on 0.0.0.0.
+    startCommand: HOSTNAME=0.0.0.0 node .next/standalone/server.js
+    healthCheckPath: /healthz
+    domains:
+      - all-in-one-converter.devprithwiraj.in
+    # NEXT_PUBLIC_* values are public and baked in at build time: after changing
+    # one, deploy again. Never put a secret key here.
     envVars:
-      - key: ENVIRONMENT
-        value: production
-      # Your frontend origin(s), comma-separated (e.g. a custom domain).
-      # Every *.vercel.app deploy (production + previews) is ALSO allowed
-      # automatically by the app's CORS regex — see app/config.py.
-      - key: CORS_ORIGINS
-        value: https://your-app.vercel.app
-      - key: MAX_UPLOAD_MB
-        value: "1024"
-      - key: FILE_RETENTION_MINUTES
-        value: "60"
-      - key: RATE_LIMIT_PER_MINUTE
-        value: "60"
-      - key: STORAGE_DIR
-        value: /app/storage
-      - key: APP_SECRET_KEY
-        generateValue: true
-      - key: SUPABASE_URL
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: NEXT_PUBLIC_API_URL
+        value: https://prithwirajdas84-all-in-one-backend.hf.space
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://all-in-one-converter.devprithwiraj.in
+      # Render asks for these when you create the Blueprint.
+      - key: NEXT_PUBLIC_SUPABASE_URL
         sync: false
-      # Secret key (sb_secret_…); replaces the legacy SUPABASE_SERVICE_ROLE_KEY.
-      - key: SUPABASE_SECRET_KEY
+      - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY # sb_publishable_…, never sb_secret_…
+        sync: false
+      - key: NEXT_PUBLIC_ADSENSE_CLIENT # ca-pub-…
+        sync: false
+      - key: NEXT_PUBLIC_ADSENSE_SLOT
         sync: false

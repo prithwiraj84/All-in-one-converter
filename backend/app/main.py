@@ -18,7 +18,7 @@ from app.core.security import (
     SecurityHeadersMiddleware,
 )
 from app.core.storage import cleanup_expired, retention_loop
-from app.core import email, logbuffer, observability, plans
+from app.core import email, keepalive, logbuffer, observability, plans
 from app.core.reminders import reminder_loop
 from app.routers import (
     admin as admin_router,
@@ -52,6 +52,8 @@ async def lifespan(_: FastAPI):
     # Renewal-reminder loop only runs when an email provider is configured.
     if email.can_send():
         tasks.append(asyncio.create_task(reminder_loop()))
+    if keepalive.enabled():
+        tasks.append(asyncio.create_task(keepalive.keepalive_loop()))
     for problem in email.delivery_status()["problems"]:
         logger.warning("email: %s", problem)
     logger.info("All in one converter API v%s started (env=%s)", __version__, settings.environment)

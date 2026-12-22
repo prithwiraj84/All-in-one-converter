@@ -1,8 +1,8 @@
 # Deployment Guide — All in one converter
 
 This guide covers Supabase setup, environment variables, and deploying the
-**backend to Hugging Face Spaces** + **frontend to Vercel** (recommended), with
-Render and plain Docker as alternatives.
+**backend to Hugging Face Spaces** + **frontend to Render** (recommended), with
+plain Docker as an alternative.
 
 ---
 
@@ -45,7 +45,7 @@ keys work side by side, so switch one place at a time:
 1. **Supabase → Settings → API Keys:** create the publishable and secret keys if you only see legacy ones.
 2. **Backend (HF Space → Settings → Variables and secrets):** add the secret `SUPABASE_SECRET_KEY`.
    After the Space restarts, check `https://<user>-<space>.hf.space/api/health/db` shows `"status":"ok"`.
-3. **Frontend (Vercel → Settings → Environment Variables):** add
+3. **Frontend (Render → your service → Environment):** add
    `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, then **redeploy** (public vars are baked in at build time).
    Sign in and run a tool to confirm.
 4. **GitHub (optional keep-awake fallback):** add the repo secret `SUPABASE_PUBLISHABLE_KEY`.
@@ -61,8 +61,8 @@ is gone — the rest of the app is unaffected.
 
 ## 2. Environment variables
 
-> **In production:** frontend values go in the **Vercel** dashboard (Environment
-> Variables); backend values go in the **Hugging Face Space** (Settings → Variables
+> **In production:** frontend values go in the **Render** dashboard (your service →
+> Environment); backend values go in the **Hugging Face Space** (Settings → Variables
 > and secrets). The `.env` files below are for **local development** only.
 
 ### Frontend (`frontend/.env.local`)
@@ -73,7 +73,7 @@ NEXT_PUBLIC_API_URL=https://your-backend-domain
 NEXT_PUBLIC_SITE_URL=https://your-frontend-domain
 ```
 > `NEXT_PUBLIC_*` values are **baked at build time**. When building the Docker image, pass them as
-> build args (the included Dockerfile and `render.yaml` already wire this up).
+> build args (the included Dockerfile already wires this up).
 
 ### Backend (`backend/.env`)
 ```
@@ -89,18 +89,20 @@ SUPABASE_SECRET_KEY=sb_secret_...
 
 ---
 
-## 3. Deploy: Hugging Face Spaces (backend) + Vercel (frontend) — recommended
+## 3. Deploy: Hugging Face Spaces (backend) + Render (frontend) — recommended
 
 The backend needs a real container (ffmpeg + tesseract + LibreOffice), so it goes
 on **Hugging Face Spaces** (free tier = 16 GB RAM, no credit card). The Next.js
-frontend goes on **Vercel**. Your single GitHub repo stays the source of truth.
+frontend goes on **Render**. Your single GitHub repo stays the source of truth.
+(Vercel's free Hobby plan allows only non-commercial, personal use, so a site that sells plans
+or shows ads can't stay there for free.)
 
 ### 3.1 Backend → Hugging Face Space (Docker)
 1. **Create the Space:** huggingface.co → **New Space → SDK: Docker**. Note the `<user>/<space>`.
 2. **Set env** in the Space → **Settings → Variables and secrets**:
    - **Secrets** (encrypted): `SUPABASE_SECRET_KEY`, `APP_SECRET_KEY`
    - **Variables**: `ENVIRONMENT=production`, `SUPABASE_URL=https://<ref>.supabase.co`,
-     `MAX_UPLOAD_MB=1024` (optional `CORS_ORIGINS=<custom-domain>` — `*.vercel.app` is already allowed)
+     `MAX_UPLOAD_MB=1024` (optional `CORS_ORIGINS=<custom-domain>`, see §3.3)
 3. **Ship the code** (automated, single-repo):
    - Create an HF **write** token (huggingface.co → Settings → Access Tokens).
    - In GitHub: repo → **Settings → Secrets and variables → Actions** → add a secret `HF_TOKEN`.
@@ -109,17 +111,37 @@ frontend goes on **Vercel**. Your single GitHub repo stays the source of truth.
    - **Manual alternative:** `git subtree push --prefix backend https://<user>:<token>@huggingface.co/spaces/<user>/<space>.git main`
 4. **Backend URL:** `https://<user>-<space>.hf.space` — verify `…/api/health`.
 
-### 3.2 Frontend → Vercel
-1. Vercel → **New Project** → import the repo → **Root Directory = `frontend`**. (Vercel builds Next.js natively — the `frontend/Dockerfile` is ignored.)
-2. **Environment Variables:**
-   - `NEXT_PUBLIC_API_URL` = `https://<user>-<space>.hf.space` (your HF backend URL)
-   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-   - `NEXT_PUBLIC_SITE_URL` = your Vercel URL
-3. Deploy. (Changing any `NEXT_PUBLIC_*` later needs a **redeploy** — they're baked into the build.)
+### 3.2 Frontend → Render
+[`render.yaml`](./render.yaml) holds every setting (build and start commands, health check, region, domain).
+
+1. Render → **New → Blueprint** → select this repo.
+2. Fill in the values Render asks for:
+   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`, never the secret key)
+   - `NEXT_PUBLIC_ADSENSE_CLIENT`, `NEXT_PUBLIC_ADSENSE_SLOT` (only if you show ads)
+   - Forks: also change `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL` and `domains` in `render.yaml`.
+3. **Apply.** Every later push to `main` that touches `frontend/` deploys automatically. Changing a
+   `NEXT_PUBLIC_*` value needs a new deploy — they're baked into the build.
+4. **Test on the `onrender.com` URL** before moving the domain: do §3.3 first, then sign in, convert a
+   file and open the pricing page.
+5. **Move the domain:** in your DNS, point the subdomain's `CNAME` at `<your-service>.onrender.com` and
+   remove any `AAAA` record for it. Render → *Settings → Custom Domains* → **Verify**; the HTTPS
+   certificate is issued automatically. Leave the domain's other DNS records alone.
+
+> **Render free plan limits**
+> - **Sleep:** it stops after 15 minutes without a request and takes about a minute to wake. The backend
+>   requests `/healthz` on `APP_URL` every 10 minutes to prevent this (`FRONTEND_KEEPALIVE_MINUTES`, `0` = off).
+> - **750 hours a month per workspace:** enough for *one* service running all month (744 h). A second
+>   always-on free service in the same workspace uses them up, and free services then stop until the next month.
+> - **5 GB of traffic a month**, then $0.15/GB — or, without a payment method, the site stops until the
+>   next month. Uploads and downloads go straight to the backend and don't count.
+> - Render advises against the free plan for production. The *Starter* plan ($7/month) never sleeps:
+>   change `plan: free` to `plan: starter`.
 
 ### 3.3 Connect them
-- **CORS:** the backend already allows every `*.vercel.app` origin (production + previews) — no action needed. Add a custom domain to the backend's `CORS_ORIGINS` if you have one.
-- **Supabase:** add your Vercel URL to **Authentication → URL Configuration → Redirect URLs** (`https://your-app.vercel.app/**`).
+- **CORS:** the backend already allows `all-in-one-converter*.onrender.com` and `devprithwiraj.in` with its
+  subdomains. For any other address, add it to the backend's `CORS_ORIGINS`.
+- **Supabase:** add your Render URL and your domain to **Authentication → URL Configuration → Redirect
+  URLs** (`https://<your-service>.onrender.com/**`, `https://<your-domain>/**`).
 
 > **HF free tier notes:** 16 GB RAM (handles LibreOffice/video), **sleeps after ~48 h idle** (kept awake by the workflow in §3.5), and storage is **ephemeral** (fine — files auto-delete after 60 min). Keep secrets in HF **Secrets**; never commit `.env`.
 
@@ -284,16 +306,14 @@ Two senders are involved, and both must be set up:
 
 ## 4. Alternative: Render (backend)
 
-The repo also ships a [`render.yaml`](./render.yaml) blueprint for the **backend** as a Docker
-web service (free plan, no persistent disk).
-
-1. Push this repo to GitHub.
-2. Render: **New → Blueprint**, select the repo. Fill the `sync: false` secrets (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`).
-3. Point the frontend's `NEXT_PUBLIC_API_URL` at the backend's Render URL and redeploy.
+The backend can also run on Render, set up by hand: **New → Web Service** → this repo → **Language:
+Docker**, **Root Directory:** `backend`, **Health Check Path:** `/api/health`, and the variables from §3.1.
+Then change the frontend's `NEXT_PUBLIC_API_URL` to its URL and deploy the frontend again.
 
 > ⚠️ Render's **free** tier is 512 MB RAM — enough for PDF/image/OCR/audio, but
 > **LibreOffice (Word/Excel/PPT) and video conversions will likely run out of memory**.
-> Use Hugging Face (above) or a paid Render plan (≥ 2 GB) for those.
+> Use Hugging Face (above) or a paid Render plan (≥ 2 GB) for those. Two free services in one
+> workspace also share the 750 monthly hours (see §3.2).
 
 ---
 

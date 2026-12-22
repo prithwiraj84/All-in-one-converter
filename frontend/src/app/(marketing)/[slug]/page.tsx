@@ -33,8 +33,9 @@ import {
   breadcrumbSchema,
 } from "@/components/seo/structured-data";
 
-export const dynamicParams = false;
-
+// Don't set `dynamicParams = false` here: on a self-hosted server (Render,
+// Docker) every tool page would turn into a 404 once an admin save refreshes the
+// cached pages. Unknown addresses still get a 404 from notFound() below.
 export function generateStaticParams() {
   return ALL_TOOL_SLUGS.map((slug) => ({ slug }));
 }
