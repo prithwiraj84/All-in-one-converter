@@ -18,8 +18,14 @@ plain Docker as an alternative.
 ### 1.2 Auth providers
 **Authentication → Providers**:
 - **Email** — enable (optionally turn on "Confirm email").
-- **Google** — create OAuth credentials in Google Cloud Console; set the Authorized redirect URI to
+- **Google** — create OAuth credentials (type *Web application*) in Google Cloud Console; set the Authorized redirect URI to
   `https://<your-supabase-ref>.supabase.co/auth/v1/callback`.
+  The site uses Google's own sign-in button, so Google names your site rather than the Supabase address:
+  add your site under **Authorized JavaScript origins** (`https://<your-frontend-domain>`, your
+  `onrender.com` URL, and `http://localhost:3000` + `http://localhost` for development), and set the
+  frontend's `NEXT_PUBLIC_GOOGLE_CLIENT_ID` to the same client ID. Without that variable, or if
+  Google's script is blocked, the regular redirect sign-in is used. To show the app name and logo
+  instead of the domain, verify your brand under **Google Auth Platform → Branding**.
 - **GitHub** — create an OAuth App; Authorization callback URL is the same Supabase callback above.
 
 **Authentication → URL Configuration** → add your site URLs to *Redirect URLs*:

@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const UPDATED = "December 21, 2026";
+const UPDATED = "December 22, 2026";
 
 export default async function PrivacyPage() {
   const [site, plans] = await Promise.all([getSiteSettings(), getPlanCatalog()]);
@@ -185,7 +185,10 @@ export default async function PrivacyPage() {
         <li><strong>Render</strong> — website (frontend) hosting.</li>
         <li><strong>Razorpay</strong> — payment processing.</li>
         <li><strong>Email delivery</strong> (Resend or our own mail server) — welcome and purchase-receipt emails, team invitations and plan-expiry reminders.</li>
-        <li><strong>Google</strong> — sign-in, the Gemini AI API, and (Free plan) advertising.</li>
+        <li>
+          <strong>Google</strong> — sign-in, the Gemini AI API, and (Free plan) advertising. Google&apos;s sign-in button is
+          loaded from Google on the pages where you can sign in.
+        </li>
         <li>
           <strong>Cloudflare</strong> — public DNS lookups that check a student email&apos;s domain can receive mail (only
           the domain name, e.g. “college.ac.in”, is looked up — never your address).

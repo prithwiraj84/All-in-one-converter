@@ -31,6 +31,10 @@ services:
         value: https://prithwirajdas84-all-in-one-backend.hf.space
       - key: NEXT_PUBLIC_SITE_URL
         value: https://all-in-one-converter.devprithwiraj.in
+      # Google's own sign-in button. The same web client ID as Supabase's Google
+      # provider; Google Cloud must list the site under "Authorized JavaScript origins".
+      - key: NEXT_PUBLIC_GOOGLE_CLIENT_ID
+        value: 589661241140-nce9b1kvbrutjg4rdib5cmo0g4fqekp8.apps.googleusercontent.com
       # Render asks for these when you create the Blueprint.
       - key: NEXT_PUBLIC_SUPABASE_URL
         sync: false
