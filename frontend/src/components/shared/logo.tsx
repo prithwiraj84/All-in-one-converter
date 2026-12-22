@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAppMode } from "@/hooks/use-app-mode";
 import { iconUrls } from "@/lib/site-settings-shared";
 import { useSiteSettings } from "@/providers/site-settings-provider";
 
@@ -10,13 +11,14 @@ import { useSiteSettings } from "@/providers/site-settings-provider";
  *  name, whose last word gets the brand gradient. */
 export function Logo({ className, showText = true }: { className?: string; showText?: boolean }) {
   const site = useSiteSettings();
+  const app = useAppMode();
   const icons = iconUrls(site);
   const name = site.site_name.trim();
   const cut = name.lastIndexOf(" ");
   const [lead, last] = cut > 0 ? [name.slice(0, cut), name.slice(cut)] : ["", name];
 
   return (
-    <Link href="/" className={cn("group flex items-center gap-2.5", className)} aria-label={`${name} home`}>
+    <Link href={app ? "/app" : "/"} className={cn("group flex items-center gap-2.5", className)} aria-label={`${name} home`}>
       {icons.custom ? (
         // eslint-disable-next-line @next/next/no-img-element -- tiny remote icon, no optimisation needed
         <img

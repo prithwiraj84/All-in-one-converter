@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Terminal, KeyRound, Zap, ShieldCheck, Boxes, AlertTriangle, Gauge } from "lucide-react";
@@ -6,7 +5,7 @@ import { Container } from "@/components/shared/container";
 import { Badge } from "@/components/ui/badge";
 import { CodeTabs, CodeBlock } from "@/components/docs/code-tabs";
 import { API_BASE } from "@/lib/api";
-import { absoluteUrl } from "@/lib/utils";
+import { pageMetadata } from "@/lib/seo";
 import {
   API_REFERENCE,
   RESPONSE_FIELDS,
@@ -16,12 +15,12 @@ import {
 import { getPlanCatalog } from "@/lib/plan-catalog-server";
 import { planQuotaRows } from "@/lib/plan-copy";
 
-export const metadata: Metadata = {
-  title: "REST API — Developer Documentation",
-  description:
-    "Complete reference for the All in one converter REST API: authentication, every endpoint and option, request/response format, error codes, rate limits, and cURL / Python / JavaScript examples.",
-  alternates: { canonical: absoluteUrl("/api-docs") },
-};
+export const generateMetadata = () =>
+  pageMetadata({
+    title: "File Conversion REST API: Developer Docs",
+    description: "Convert, compress and edit files from your own app. Authentication, every endpoint and option, error codes, limits, and cURL, Python and JavaScript examples.",
+    path: "/api-docs",
+  });
 
 const BASE = API_BASE || "https://your-backend";
 
@@ -219,7 +218,7 @@ function FieldTable({ endpoint }: { endpoint: ApiEndpoint }) {
             <tr key={f.name} className="align-top">
               <td className="whitespace-nowrap px-3 py-2 font-mono font-medium">
                 {f.name}
-                {f.required && <span className="ml-1 text-[10px] font-semibold text-destructive">required</span>}
+                {f.required && <span className="ml-1 text-xs font-semibold text-destructive">required</span>}
               </td>
               <td className="whitespace-nowrap px-3 py-2 font-mono text-muted-foreground">{f.type}</td>
               <td className="whitespace-nowrap px-3 py-2 font-mono text-muted-foreground">{f.default ?? "—"}</td>
@@ -229,7 +228,7 @@ function FieldTable({ endpoint }: { endpoint: ApiEndpoint }) {
                   <span className="mt-1 block">
                     <span className="text-foreground">Allowed:</span>{" "}
                     {f.allowed.map((a) => (
-                      <code key={a} className="mr-1 rounded bg-muted px-1 py-0.5 text-[11px]">{a}</code>
+                      <code key={a} className="mr-1 rounded bg-muted px-1 py-0.5 text-xs">{a}</code>
                     ))}
                   </span>
                 )}
@@ -481,7 +480,7 @@ export default async function ApiDocsPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary">{ep.method}</span>
                           <code className="font-mono text-sm font-medium">{ep.path}</code>
-                          <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                          <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                             {ep.result === "text" ? "→ text" : "→ file"}
                           </span>
                         </div>

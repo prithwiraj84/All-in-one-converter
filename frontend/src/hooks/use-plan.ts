@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SubscriptionPlan } from "@/lib/types";
 import { planLimits, type PlanLimits } from "@/lib/plans";
-import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { getClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { getMyPlan } from "@/lib/business-api";
 import { startOfTodayISO } from "@/lib/conversions";
 import { useUser } from "./use-user";
@@ -42,7 +42,7 @@ export function usePlan(): PlanUsage {
 
     let cancelled = false;
     (async () => {
-      const supabase = createClient();
+      const supabase = await getClient();
       const [me, profileRes, tasksRes, filesRes] = await Promise.all([
         // Effective plan (Business via team inheritance), with a profile fallback.
         getMyPlan().catch(() => null),

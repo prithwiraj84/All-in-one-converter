@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LayoutDashboard, LogOut, Settings, User as UserIcon } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/client";
+import { getClient } from "@/lib/supabase/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ProBadge } from "@/components/pro-badge";
 import {
@@ -28,8 +28,7 @@ export function UserMenu({ user }: { user: User }) {
     .toUpperCase();
 
   async function signOut() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    await (await getClient()).auth.signOut();
     router.push("/");
     router.refresh();
   }

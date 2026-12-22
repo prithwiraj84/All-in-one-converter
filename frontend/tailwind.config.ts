@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 /**
  * All in one converter — Bright Professional design system.
@@ -8,6 +9,8 @@ import type { Config } from "tailwindcss";
  */
 const config: Config = {
   darkMode: ["class"],
+  // Touch screens keep `:hover` on after a tap, so hover styles need a real pointer.
+  future: { hoverOnlyWhenSupported: true },
   content: [
     "./src/pages/**/*.{ts,tsx}",
     "./src/components/**/*.{ts,tsx}",
@@ -125,6 +128,9 @@ const config: Config = {
           "33%": { transform: "translate(24px, -32px) scale(1.08)", borderRadius: "60% 40% 34% 66% / 56% 64% 36% 44%" },
           "66%": { transform: "translate(-22px, 18px) scale(0.94)", borderRadius: "38% 62% 56% 44% / 62% 38% 62% 38%" },
         },
+        // Movement only: text that starts invisible delays the page's main content.
+        rise: { from: { transform: "translateY(22px) rotate(-2deg) scale(0.96)" } },
+        "nav-load": { from: { transform: "scaleX(0)" }, to: { transform: "scaleX(0.92)" } },
         wiggle: {
           "0%, 100%": { transform: "rotate(-4deg)" },
           "50%": { transform: "rotate(4deg)" },
@@ -190,6 +196,8 @@ const config: Config = {
         shimmer: "shimmer 2s infinite",
         "pulse-glow": "pulse-glow 4s ease-in-out infinite",
         blob: "blob 14s ease-in-out infinite",
+        rise: "rise 0.6s cubic-bezier(0.34, 1.4, 0.64, 1) backwards",
+        "nav-load": "nav-load 2.4s ease-out forwards",
         wiggle: "wiggle 3s ease-in-out infinite",
         "bounce-slow": "bounce-slow 4s ease-in-out infinite",
         "rainbow-pan": "rainbow-pan 6s linear infinite",
@@ -203,7 +211,11 @@ const config: Config = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    // `app:` applies in the installed app on phones and tablets (see lib/pwa-install.ts).
+    plugin(({ addVariant }) => addVariant("app", "@media (max-width: 1023px) { html[data-app] & }")),
+  ],
 };
 
 export default config;

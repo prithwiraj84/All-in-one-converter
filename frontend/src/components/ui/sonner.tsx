@@ -13,6 +13,9 @@ export function Toaster(props: ToasterProps) {
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
       position="bottom-right"
+      // Above the installed app's tabs and the phone's home bar.
+      offset={{ bottom: "calc(var(--app-tabs) + 1.5rem)" }}
+      mobileOffset={{ bottom: "calc(max(var(--app-tabs), env(safe-area-inset-bottom, 0px)) + 1rem)" }}
       toastOptions={{
         classNames: {
           toast:

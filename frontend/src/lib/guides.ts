@@ -2,6 +2,8 @@
  * How-to guides (/guides and /guides/[slug]). Add an entry here and it appears
  * on the index, on the page of the tools it names, and in the sitemap.
  */
+import { getTool } from "./tools-registry";
+
 export interface GuideSection {
   heading: string;
   text?: string;
@@ -74,7 +76,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: "resize-photo-signature-for-exam-form", title: "How to resize a photo and signature for an exam form", group: "Exams and ID", tool: "exam-photo-resizer", also: ["signature-resizer", "compress-image-to-20kb", "passport-photo-maker"],
-    seoTitle: "How to Resize Photo and Signature for Exam Forms (UPSC, NEET, JEE, IBPS)",
+    seoTitle: "Resize Photo and Signature for UPSC, NEET, JEE Forms",
     description: "Prepare the photo and signature for UPSC, NEET, JEE Main, IBPS and GATE forms, with the sizes from recent notices.",
     intro: "Exam websites check the file size, and sometimes the exact pixels, and reject anything outside the limits. These steps get both right the first time.",
     steps: [
@@ -145,7 +147,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "pdf-to-jpg", title: "How to turn a PDF into JPG pictures", group: "PDF", tool: "pdf-to-jpg", also: ["pdf-to-png", "extract-pdf-pages", "jpg-to-pdf"],
     seoTitle: "How to Convert PDF to JPG (Free, on Phone or Computer)",
-    description: "Save PDF pages as pictures you can post, message or paste anywhere, at the right quality.",
+    description: "Save PDF pages as JPG or PNG pictures you can post, message or paste anywhere, and choose the right quality for screens or printing.",
     intro: "Pictures are easier than PDFs when you want to post a page on social media, send it in a chat, or put it into a slide.",
     steps: [
       { title: "Add your PDF", text: "Open PDF to JPG and choose the file." },
@@ -165,7 +167,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "photos-to-pdf-on-phone", title: "How to make one PDF from photos on your phone", group: "PDF", tool: "jpg-to-pdf", also: ["compress-pdf-to-100kb", "organize-pdf", "heic-to-jpg", "ocr-pdf"],
     seoTitle: "How to Convert Photos to PDF on Android and iPhone (Free)",
-    description: "Turn photos of documents into one tidy PDF without installing an app.",
+    description: "Turn photos of documents into one tidy PDF on Android or iPhone without installing an app, with the pages straight and in order.",
     intro: "Sending seven loose photos of a document annoys everyone. One PDF keeps the pages together and in order, and you can make it in your phone's browser.",
     steps: [
       { title: "Take clear photos", text: "Hold the phone flat above the paper, use daylight, and fill the frame with the page." },
@@ -207,7 +209,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "remove-pages-from-pdf", title: "How to remove pages from a PDF", group: "PDF", tool: "delete-pdf-pages", also: ["extract-pdf-pages", "organize-pdf", "split-pdf"],
     seoTitle: "How to Delete Pages From a PDF for Free",
-    description: "Delete blank, extra or private pages from a PDF, or keep only the ones you need.",
+    description: "Delete blank, extra or private pages from a PDF for free, or keep only the pages you need, without uploading the file.",
     intro: "Extra pages make a file larger, and sometimes show things the reader shouldn't see. Taking them out doesn't affect the quality of the rest.",
     steps: [
       { title: "Open the PDF", text: "Go to Delete PDF Pages. You'll see a small picture of every page." },
@@ -284,7 +286,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "remove-location-from-photos", title: "How to remove the location from a photo before sharing it", group: "Photos", tool: "remove-image-metadata", also: ["compress-image", "heic-to-jpg", "crop-image"],
     seoTitle: "How to Remove GPS Location and EXIF Data From Photos",
-    description: "Photos can carry the exact place they were taken. Check what yours contain and remove it.",
+    description: "Photos can carry the exact place they were taken. See what your phone saves in them, and remove it before you share or sell something online.",
     intro: "Phones can write the GPS position, date, and camera model into every photo. If you post a picture taken at home as a file, you may be sharing your address with it.",
     steps: [
       { title: "Add your photos", text: "Open the metadata remover. Your photos stay on your device." },
@@ -361,7 +363,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "pdf-to-word-keep-formatting", title: "How to convert a PDF to Word and keep the layout", group: "Business and work", tool: "pdf-to-word", also: ["ocr-pdf", "edit-pdf", "pdf-to-excel"],
     seoTitle: "How to Convert PDF to Word Without Losing Formatting",
-    description: "Get an editable Word file from a PDF, and fix the things that usually go wrong.",
+    description: "Get an editable Word file from a PDF, and fix the things that usually go wrong: moved text, changed fonts and scanned pages.",
     intro: "A PDF stores where each letter sits on the page. It doesn't know what a paragraph or a table is, so every converter has to work it out. Simple layouts convert very well, and complicated ones need a little cleaning up.",
     steps: [
       { title: "Check that the text can be selected", text: "Open the PDF and try to select a sentence. If you can't, it is a scan. Run Searchable PDF (OCR) first." },
@@ -379,7 +381,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: "make-gst-invoice", title: "How to make a GST invoice for free", group: "Business and work", tool: "gst-invoice-maker", also: ["qr-code-generator", "merge-pdf", "compress-pdf"],
-    seoTitle: "How to Make a GST Invoice Online Free (With Example of CGST, SGST, IGST)",
+    seoTitle: "How to Make a GST Invoice Online (CGST, SGST and IGST)",
     description: "What a GST invoice must contain, when to charge CGST and SGST or IGST, and how to make the PDF in a few minutes.",
     intro: "A GST invoice has a fixed list of things it must show. Miss one and your customer may not be able to claim their input tax credit.",
     steps: [
@@ -445,9 +447,11 @@ export const GUIDES: Guide[] = [
 
 export const GUIDES_BY_SLUG: Record<string, Guide> = Object.fromEntries(GUIDES.map((g) => [g.slug, g]));
 
-/** Guides about a tool, its own first. */
+/** Guides about a tool. A guide that only mentions it counts when both tools are of
+ *  the same kind (so Merge PDF doesn't suggest the GST invoice guide). */
 export function guidesForTool(slug: string, limit = 3): Guide[] {
-  return GUIDES.filter((g) => g.tool === slug || g.also.includes(slug))
+  const kind = getTool(slug)?.category;
+  return GUIDES.filter((g) => g.tool === slug || (g.also.includes(slug) && getTool(g.tool)?.category === kind))
     .sort((a, b) => Number(b.tool === slug) - Number(a.tool === slug))
     .slice(0, limit);
 }

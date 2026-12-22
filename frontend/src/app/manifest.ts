@@ -11,7 +11,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     name: site.site_name,
     short_name: site.short_name,
     description: site.description,
-    start_url: "/",
+    // The app opens on its own home screen, not on the website's front page.
+    start_url: "/app",
     scope: "/",
     display: "standalone",
     orientation: "any",
@@ -23,9 +24,20 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
       { src: icons.icon512, sizes: "512x512", type: "image/png", purpose: "any" },
       { src: icons.maskable, sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
+    // Shown by Android on a long press of the app icon.
     shortcuts: [
-      { name: "All tools", short_name: "Tools", url: "/tools", icons: [{ src: icons.icon192, sizes: "192x192" }] },
-      { name: "My dashboard", short_name: "Dashboard", url: "/dashboard", icons: [{ src: icons.icon192, sizes: "192x192" }] },
-    ],
+      ["Compress PDF", "/compress-pdf"],
+      ["Merge PDF", "/merge-pdf"],
+      ["All tools", "/tools"],
+      ["My files", "/dashboard?tab=files"],
+    ].map(([name, url]) => ({ name, url, icons: [{ src: icons.icon192, sizes: "192x192" }] })),
+    // Shown in the install window.
+    screenshots: ["home", "tools", "tool"].map((name, i) => ({
+      src: `/screenshots/${name}.jpg`,
+      sizes: "1080x2160",
+      type: "image/jpeg",
+      form_factor: "narrow",
+      label: ["Home screen with quick tools", "All tools by type", "Compress a PDF on your phone"][i],
+    })),
   };
 }

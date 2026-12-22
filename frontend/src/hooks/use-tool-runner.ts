@@ -15,8 +15,11 @@ function randomJobId(): string {
   }
 }
 
+/** What the runner needs to know about a tool. */
+type RunnableTool = Pick<Tool, "slug" | "endpoint" | "browserOnly">;
+
 /** Build a JobResult-shaped envelope from in-browser outputs (blob: URLs). */
-function clientResult(tool: Tool, outputs: ClientFile[]): JobResult {
+function clientResult(tool: RunnableTool, outputs: ClientFile[]): JobResult {
   if (outputs.length === 1) {
     const f = outputs[0];
     return {
@@ -99,7 +102,7 @@ const INITIAL: RunnerState = {
  * Drives a single tool execution: tracks upload progress, processing,
  * the final JobResult, and error/abort handling. Used by ToolRunner.
  */
-export function useToolRunner(tool: Tool | undefined) {
+export function useToolRunner(tool: RunnableTool) {
   const [state, setState] = useState<RunnerState>(INITIAL);
   const abortRef = useRef<AbortController | null>(null);
   const esRef = useRef<EventSource | null>(null);
@@ -115,7 +118,6 @@ export function useToolRunner(tool: Tool | undefined) {
       options: Record<string, string | number | boolean>,
       token?: string,
     ): Promise<JobResult | null> => {
-      if (!tool) return null;
       if (files.length === 0) {
         setState({ ...INITIAL, stage: "error", error: "Please add at least one file." });
         return null;

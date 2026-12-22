@@ -69,9 +69,9 @@ function Entries({ title, one, list, onChange, labels, points }: { title: string
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium text-muted-foreground">{title} {i + 1}</p>
               <div className="flex">
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Move up" disabled={!i} onClick={() => move(i, -1)}><ArrowUp /></Button>
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Move down" disabled={i === list.length - 1} onClick={() => move(i, 1)}><ArrowDown /></Button>
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Remove this ${one}`} onClick={() => onChange(list.filter((_, n) => n !== i))}><Trash2 /></Button>
+                <Button variant="ghost" size="icon" className="h-10 w-10" aria-label="Move up" disabled={!i} onClick={() => move(i, -1)}><ArrowUp /></Button>
+                <Button variant="ghost" size="icon" className="h-10 w-10" aria-label="Move down" disabled={i === list.length - 1} onClick={() => move(i, 1)}><ArrowDown /></Button>
+                <Button variant="ghost" size="icon" className="h-10 w-10" aria-label={`Remove this ${one}`} onClick={() => onChange(list.filter((_, n) => n !== i))}><Trash2 /></Button>
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site-config";
 import { getSiteSettings } from "@/lib/site-settings";
 import { getPlanCatalog } from "@/lib/plan-catalog-server";
@@ -8,11 +9,7 @@ import { LegalPage, H2, P, UL } from "@/components/legal/legal-page";
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteSettings();
-  return {
-    title: "Privacy Policy",
-    description: `How ${site.site_name} collects, uses, processes and protects your information and files.`,
-    alternates: { canonical: "/privacy" },
-  };
+  return pageMetadata({ title: "Privacy Policy", description: `How ${site.site_name} collects, uses and protects your information and files: what stays on your device, what is uploaded, and when it's deleted.`, path: "/privacy" });
 }
 
 const UPDATED = "December 22, 2026";
@@ -196,7 +193,8 @@ export default async function PrivacyPage() {
       </P>
       <P>
         <strong>Installable app.</strong> You can install {name} as an app on your phone, tablet or computer. It is the same
-        website, covered by this policy. To show a friendly message when you’re offline, your browser keeps one small offline
+        website, covered by this policy. It opens on a home screen with the last few tools you used. That list is saved only
+        on your device, and you can clear it there. To show a friendly message when you’re offline, your browser keeps one small offline
         page on your device; it contains no personal data, and removing the app or clearing site data deletes it.
       </P>
       <P>

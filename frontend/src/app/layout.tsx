@@ -10,7 +10,6 @@ import { PwaRegister } from "@/components/pwa/pwa-register";
 import { CouponCapture } from "@/components/checkout/coupon-capture";
 import { ReferralCapture } from "@/components/checkout/referral-capture";
 import { DropAnywhere } from "@/components/tools/drop-anywhere";
-import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { NavProgress } from "@/components/shared/nav-progress";
@@ -31,6 +30,7 @@ const jetbrains = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
   display: "swap",
+  preload: false, // only used for code and keys
 });
 
 /** Name, description and icons come from Admin Panel → Site & app (falling
@@ -77,21 +77,23 @@ export async function generateMetadata(): Promise<Metadata> {
       card: "summary_large_image",
       title,
       description: site.description,
-      creator: SITE.twitter,
-      site: SITE.twitter,
       images: [SITE.ogImage],
     },
-    robots: { index: true, follow: true },
+    robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
+    // Codes from Google Search Console and Bing Webmaster Tools (both optional).
+    verification: {
+      google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+      other: process.env.BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION } : undefined,
+    },
   };
 }
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0f1d" },
-  ],
+  // One colour: the site is always light, whatever the phone's own theme is.
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -111,20 +113,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} forcedTheme="light">
           <SiteSettingsProvider value={site}>
             <PlansProvider value={plans}>
-              <QueryProvider>
-                <NavProgress />
-                <ErrorReporter />
-                <WelcomeOnboard />
-                <FundingChoices />
-                <AdsenseLoader />
-                {children}
-                <Toaster />
-                <ConsentBanner />
-                <PwaRegister />
-                <CouponCapture />
-                <ReferralCapture />
-                <DropAnywhere />
-              </QueryProvider>
+              <NavProgress />
+              <ErrorReporter />
+              <WelcomeOnboard />
+              <FundingChoices />
+              <AdsenseLoader />
+              {children}
+              <Toaster />
+              <ConsentBanner />
+              <PwaRegister />
+              <CouponCapture />
+              <ReferralCapture />
+              <DropAnywhere />
             </PlansProvider>
           </SiteSettingsProvider>
         </ThemeProvider>

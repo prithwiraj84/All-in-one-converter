@@ -9,25 +9,23 @@ import {
   toolsByCategory,
   FEATURED_TOOLS,
 } from "@/lib/tools-registry";
-import { FAQS, SITE } from "@/lib/site-config";
+import { categoryHref } from "@/lib/categories";
 import { getPlanCatalog } from "@/lib/plan-catalog-server";
 import { fillPlanCopy } from "@/lib/plan-copy";
 import { guidesForTool } from "@/lib/guides";
-import { toolFaqs, toolHighlights, toolSteps } from "@/lib/tool-place";
+import { pageMetadata } from "@/lib/seo";
+import { toolFacts, toolFaqs, toolHighlights, toolSteps } from "@/lib/tool-place";
 import { absoluteUrl, cn } from "@/lib/utils";
+import { RememberTool } from "@/components/pwa/remember-tool";
+import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { Container } from "@/components/shared/container";
+import { FaqList } from "@/components/shared/faq-list";
 import { Reveal } from "@/components/shared/reveal";
 import { Badge } from "@/components/ui/badge";
 import { ToolWorkspace } from "@/components/tools/tool-workspace";
 import { ToolScreen } from "@/components/workspaces/tool-screen";
 import { ToolCard } from "@/components/tools/tool-card";
 import { AdUnit } from "@/components/ads/ad-unit";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import {
   JsonLd,
   softwareAppSchema,
@@ -50,20 +48,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const tool = getTool(slug);
   if (!tool) return {};
-  const url = absoluteUrl(`/${tool.slug}`);
-  return {
-    title: tool.seo.title,
-    description: tool.seo.description,
-    keywords: tool.seo.keywords,
-    alternates: { canonical: url },
-    openGraph: {
-      title: tool.seo.title,
-      description: tool.seo.description,
-      url,
-      type: "website",
-    },
-    twitter: { card: "summary_large_image", title: tool.seo.title, description: tool.seo.description },
-  };
+  return pageMetadata({ ...tool.seo, path: `/${tool.slug}` });
 }
 
 const UPLOAD_ICONS = [Upload, Cpu, Download];
@@ -75,11 +60,15 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
   if (!tool) notFound();
 
   const category = getCategory(tool.category);
-  const related = toolsByCategory(tool.category)
-    .filter((t) => t.slug !== tool.slug)
+  // The next tools in the same category, so every tool page gets links from others.
+  const siblings = toolsByCategory(tool.category);
+  const at = siblings.indexOf(tool);
+  const related = [...siblings.slice(at + 1), ...siblings.slice(0, at)]
     .concat(FEATURED_TOOLS.filter((t) => t.category !== tool.category))
-    .slice(0, 4);
+    .slice(0, 8);
 
+  // Icons are functions and can't be sent to the browser, and the text is only used here.
+  const { icon: _icon, seo: _seo, longDescription: _long, faqs: _faqs, ...workspaceTool } = tool;
   const screen = tool.workspace ? <ToolScreen kind={tool.workspace} slug={tool.slug} /> : null;
   const plans = await getPlanCatalog();
   const steps = toolSteps(tool);
@@ -87,8 +76,8 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
   const highlights = toolHighlights(tool).map((h) => fillPlanCopy(h, plans));
   const guides = guidesForTool(tool.slug);
 
-  // The site-wide "are my files safe" answer describes uploads, so it's left out here.
-  const faqs = [...(tool.faqs ?? []), ...toolFaqs(tool), ...FAQS.slice(0, 1)].map((f) => ({ ...f, answer: fillPlanCopy(f.answer, plans) }));
+  const facts = toolFacts(tool);
+  const faqs = toolFaqs(tool).map((f) => ({ ...f, answer: fillPlanCopy(f.answer, plans) }));
 
   return (
     <>
@@ -98,11 +87,13 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
             name: tool.title,
             description: tool.seo.description,
             url: absoluteUrl(`/${tool.slug}`),
+            features: highlights,
           }),
           faqSchema(faqs),
           breadcrumbSchema([
-            { name: "Home", url: SITE.url },
+            { name: "Home", url: absoluteUrl("/") },
             { name: "Tools", url: absoluteUrl("/tools") },
+            { name: category.label, url: absoluteUrl(categoryHref(category.key)) },
             { name: tool.title, url: absoluteUrl(`/${tool.slug}`) },
           ]),
         ]}
@@ -115,30 +106,21 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
           <div className="absolute inset-0 bg-grid opacity-[0.4]" />
         </div>
 
-        <Container size="wide" className="py-6 sm:py-12 lg:py-16">
-          {/* Breadcrumb */}
-          <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-sm text-muted-foreground sm:mb-6">
-            <Link href="/" className="-mx-1 inline-flex min-h-9 items-center px-1 hover:text-foreground">Home</Link>
-            <span aria-hidden>/</span>
-            <Link href="/tools" className="-mx-1 inline-flex min-h-9 items-center px-1 hover:text-foreground">Tools</Link>
-            <span aria-hidden>/</span>
-            <span className="truncate text-foreground">{tool.title}</span>
-          </nav>
+        <Container size="wide" className="py-3 sm:py-12 lg:py-16">
+          <RememberTool slug={tool.slug} />
+          <Breadcrumbs items={[{ name: "Tools", href: "/tools" }, { name: category.label, href: categoryHref(category.key) }, { name: tool.title }]} />
 
           {screen ? (
             <>
               <Reveal className="mx-auto max-w-3xl text-center">
-                <Badge variant="outline" className="mb-3 sm:mb-4">
+                <Badge variant="outline" className="mb-4 hidden sm:inline-flex">
                   <span className={category.accent}>●</span> {category.label}
                 </Badge>
-                <h1 className="font-display text-3xl font-bold tracking-tight sm:text-5xl">
+                <h1 className="text-balance font-display text-[1.75rem] font-bold leading-tight tracking-tight sm:text-5xl">
                   {tool.title}
                 </h1>
-                {/* Clamped on phones so the tool itself is close to the top. */}
-                <p className="mt-3 line-clamp-3 text-base text-muted-foreground sm:mt-4 sm:line-clamp-none sm:text-lg">
-                  {tool.longDescription}
-                </p>
-                <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-left sm:mt-6 sm:flex sm:flex-wrap sm:justify-center sm:gap-x-6">
+                <p className="mt-2 text-[15px] text-muted-foreground sm:mt-4 sm:text-lg">{tool.longDescription}</p>
+                <ul className="mt-6 hidden gap-y-2 text-left sm:flex sm:flex-wrap sm:justify-center sm:gap-x-6">
                   {highlights.map((point) => (
                     <li key={point} className="flex items-start gap-2 text-sm">
                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
@@ -147,24 +129,24 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
                   ))}
                 </ul>
               </Reveal>
-              <Reveal className="mt-6 sm:mt-10">{screen}</Reveal>
+              <div className="mt-5 sm:mt-10">{screen}</div>
             </>
           ) : (
             /* Phones: title → tool → details, so the tool is visible without scrolling.
                Desktop: title + details on the left, tool on the right. */
-            <div className="grid items-start gap-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-0">
+            <div className="grid items-start gap-5 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-0">
               <Reveal direction="right" className="lg:col-start-1 lg:row-start-1 lg:pt-6">
-                <Badge variant="outline" className="mb-3 sm:mb-4">
+                <Badge variant="outline" className="mb-4 hidden sm:inline-flex">
                   <span className={category.accent}>●</span> {category.label}
                 </Badge>
-                <h1 className="font-display text-3xl font-bold tracking-tight sm:text-5xl">
+                <h1 className="text-balance font-display text-[1.75rem] font-bold leading-tight tracking-tight sm:text-5xl">
                   {tool.title}
                 </h1>
-                <p className="mt-3 text-base text-muted-foreground sm:mt-4 sm:text-lg">{tool.longDescription}</p>
+                <p className="mt-2 text-[15px] text-muted-foreground sm:mt-4 sm:text-lg">{tool.longDescription}</p>
               </Reveal>
 
               <Reveal direction="left" className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-                <ToolWorkspace slug={tool.slug} />
+                <ToolWorkspace tool={workspaceTool} icon={<tool.icon />} />
               </Reveal>
 
               <Reveal direction="right" className="lg:col-start-1 lg:row-start-2">
@@ -188,39 +170,44 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
       </section>
 
       {/* How it works */}
-      <section className="border-t border-border bg-surface/50 py-16">
+      <section className="border-t border-border bg-surface/50 py-10 sm:py-16">
         <Container size="wide">
-          <Reveal className="mx-auto mb-10 max-w-xl text-center">
+          <Reveal className="mx-auto mb-6 max-w-xl text-center sm:mb-10">
             <h2 className="font-display text-2xl font-bold sm:text-3xl">
               How to use {tool.title}
             </h2>
             <p className="mt-2 text-muted-foreground">Three steps, nothing to install.</p>
           </Reveal>
-          <div className="grid gap-6 md:grid-cols-3">
+          <ol className="grid gap-3 md:grid-cols-3 md:gap-6">
             {steps.map((step, i) => {
               const Icon = icons[i];
               return (
-              <Reveal key={step.title} delay={i * 0.1}>
-                <div className="relative rounded-2xl border border-border bg-card p-6 shadow-card">
-                  <span className="absolute right-5 top-5 font-display text-4xl font-bold text-muted/60">
-                    {i + 1}
-                  </span>
-                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand-gradient text-white">
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <h3 className="mt-4 font-display text-lg font-semibold">{step.title}</h3>
-                  <p className="mt-1.5 text-sm text-muted-foreground">{step.text}</p>
-                </div>
-              </Reveal>
+                <li key={step.title}>
+                  <Reveal delay={i * 0.1} className="relative flex h-full gap-4 rounded-2xl border border-border bg-card p-4 shadow-card md:block md:p-6">
+                    <span aria-hidden className="absolute right-5 top-5 hidden font-display text-4xl font-bold text-muted-foreground/20 md:block">
+                      {i + 1}
+                    </span>
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-gradient text-white">
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h3 className="font-display text-base font-semibold md:mt-4 md:text-lg">
+                        <span className="md:sr-only">{i + 1}. </span>
+                        {step.title}
+                      </h3>
+                      <p className="mt-1 text-[15px] text-muted-foreground md:text-sm">{step.text}</p>
+                    </div>
+                  </Reveal>
+                </li>
               );
             })}
-          </div>
+          </ol>
           {guides.length > 0 && (
-            <ul className="mx-auto mt-8 flex max-w-3xl flex-wrap justify-center gap-3">
+            <ul className="mx-auto mt-6 flex max-w-3xl flex-wrap gap-2 sm:mt-8 sm:justify-center sm:gap-3">
               {guides.map((g) => (
                 <li key={g.slug}>
-                  <Link href={`/guides/${g.slug}`} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium transition-colors hover:border-primary/40 hover:text-primary">
-                    <BookOpen className="h-4 w-4 text-primary" /> {g.title}
+                  <Link href={`/guides/${g.slug}`} className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-border bg-card px-4 py-2 text-sm font-medium transition-colors hover:border-primary/40 hover:text-primary">
+                    <BookOpen className="h-4 w-4 shrink-0 text-primary" /> {g.title}
                   </Link>
                 </li>
               ))}
@@ -234,33 +221,39 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
         <AdUnit minHeight={110} />
       </Container>
 
-      {/* FAQ */}
-      <section className="py-16">
-        <Container size="narrow">
-          <Reveal className="mb-8 text-center">
-            <h2 className="font-display text-2xl font-bold sm:text-3xl">Frequently asked questions</h2>
-          </Reveal>
-          <Accordion type="single" collapsible className="rounded-2xl border border-border bg-card px-6">
-            {faqs.map((faq, i) => (
-              <AccordionItem key={i} value={`faq-${i}`} className={i === faqs.length - 1 ? "border-b-0" : ""}>
-                <AccordionTrigger>{faq.question}</AccordionTrigger>
-                <AccordionContent>{faq.answer}</AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
+      {/* Facts and FAQ */}
+      <section className="py-10 sm:py-16">
+        <Container size="wide" className="grid gap-10 lg:grid-cols-[24rem_minmax(0,1fr)] lg:gap-14">
+          <div>
+            <h2 className="font-display text-xl font-bold sm:text-2xl">{tool.title} at a glance</h2>
+            <table className="mt-4 w-full overflow-hidden rounded-2xl border border-border bg-card text-left text-[15px] shadow-card [border-collapse:separate] [border-spacing:0]">
+              <tbody>
+                {facts.map(([label, value]) => (
+                  <tr key={label} className="[&:not(:last-child)>*]:border-b [&>*]:border-border [&>*]:px-4 [&>*]:py-3 [&>*]:align-top">
+                    <th scope="row" className="w-[8.5rem] font-medium text-muted-foreground">{label}</th>
+                    <td>{fillPlanCopy(value, plans)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <h2 className="font-display text-xl font-bold sm:text-2xl">Questions about {tool.title}</h2>
+            <FaqList faqs={faqs} className="mt-4" />
+          </div>
         </Container>
       </section>
 
       {/* Related tools */}
-      <section className="border-t border-border bg-surface/50 py-16">
+      <section className="border-t border-border bg-surface/50 py-10 sm:py-16">
         <Container size="wide">
-          <div className="mb-8 flex items-center justify-between">
+          <div className="mb-4 flex items-center justify-between sm:mb-8">
             <h2 className="font-display text-2xl font-bold sm:text-3xl">Related tools</h2>
-            <Link href="/tools" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-primary">
-              All tools <ArrowRight className="h-4 w-4" />
+            <Link href={categoryHref(category.key)} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary">
+              All {category.label} <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
             {related.map((t) => (
               <ToolCard key={t.slug} tool={t} />
             ))}

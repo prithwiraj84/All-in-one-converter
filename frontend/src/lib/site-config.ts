@@ -8,7 +8,6 @@ export const SITE = {
     "Convert, compress, edit, protect and optimize PDFs, images, videos, audio and documents using one intelligent platform. 100+ free file tools.",
   url: process.env.NEXT_PUBLIC_SITE_URL || "https://all-in-one-converter.devprithwiraj.in",
   ogImage: "/og.png",
-  twitter: "@aioconverter",
   // Public contact (used in the footer + legal pages + support links). Swap for
   // a domain alias (e.g. support@your-domain) whenever you have one set up.
   email: "prithwirajdas84@gmail.com",
@@ -43,7 +42,7 @@ export const HOW_IT_WORKS = [
   {
     step: 1,
     title: "Upload",
-    description: "Drag and drop your files or browse to select them. We support 100+ formats.",
+    description: "Choose your files, or drag and drop them on a computer. All the common formats work.",
     icon: "upload",
   },
   {
@@ -68,7 +67,7 @@ export const SECURITY_FEATURES = [
   },
   {
     title: "Encrypted Transfers",
-    description: "All uploads and downloads are protected with TLS 1.3 end-to-end encryption.",
+    description: "Uploads and downloads travel over an encrypted (TLS) connection.",
     icon: "lock",
   },
   {
@@ -85,6 +84,11 @@ export const SECURITY_FEATURES = [
 
 
 export const FAQS: FaqItem[] = [
+  {
+    question: "What is All in one converter?",
+    answer:
+      "All in one converter is a website with 100+ free tools for everyday file jobs: editing, merging, compressing and converting PDFs, photos, videos, audio and Office files. It also has AI tools, and makers for exam photos, GST invoices, rent receipts and resumes. It runs in any browser on a phone or computer, and you can install it as an app.",
+  },
   {
     question: "Is All in one converter really free?",
     answer:
@@ -103,7 +107,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "What file formats do you support?",
     answer:
-      "We support 100+ formats across PDF, Word, Excel, PowerPoint, images (JPG, PNG, WebP, GIF, TIFF), audio (MP3, WAV, FLAC), video (MP4, WebM, MOV) and archives (ZIP, TAR).",
+      "PDF, Word, Excel and PowerPoint; JPG, PNG, WebP, HEIC, GIF and TIFF images; MP3, WAV, M4A, OGG, FLAC and AAC audio; MP4, MOV, MKV, WebM and AVI video; ZIP, RAR, 7z and TAR archives; CSV, JSON and SRT; and TTF, OTF, WOFF and WOFF2 fonts.",
   },
   {
     question: "Is there a file size limit?",
@@ -113,7 +117,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "Can I use this on mobile?",
     answer:
-      "Yes. The platform is fully responsive and mobile-first, so every tool works beautifully on phones and tablets as well as desktop.",
+      "Yes. Every tool works in a phone's browser, on Android and iPhone. You can also install the site as an app: use Install app in the menu, or Share and then Add to Home Screen on an iPhone. It opens on its own home screen with quick tools and the ones you used last.",
   },
 ];
 
@@ -153,7 +157,7 @@ export const FOOTER_SECTIONS = [
   {
     title: "Company",
     links: [
-      { label: "About", href: "/#how-it-works" },
+      { label: "About", href: "/about" },
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
       { label: "Contact", href: "mailto:prithwirajdas84@gmail.com" },

@@ -20,14 +20,19 @@ declare global {
 
 export type InstallState = "unavailable" | "prompt" | "ios" | "installed";
 
-/** Runs in <head> before hydration so an early prompt event isn't missed. */
-export const PWA_EARLY_SCRIPT = `window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__aioInstallPrompt=e;window.dispatchEvent(new Event("aio-install-change"));});window.addEventListener("appinstalled",function(){window.__aioInstallPrompt=null;window.dispatchEvent(new Event("aio-install-change"));});`;
+/**
+ * Runs in <head> before anything is drawn. It catches an early install event,
+ * and marks the page with `data-app` when it was opened from the home screen
+ * icon, so the app's own bars show from the first frame (Tailwind's `app:`
+ * variant). iPhones keep the start address from the day the icon was added, so
+ * an app that opens "/" is sent to its home screen here. The empty touch listener
+ * makes Safari apply `:active` styles.
+ */
+export const PWA_EARLY_SCRIPT = `(function(){var c=function(){window.dispatchEvent(new Event("aio-install-change"))};window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__aioInstallPrompt=e;c()});window.addEventListener("appinstalled",function(){window.__aioInstallPrompt=null;c()});var d=document.documentElement,m=window.matchMedia&&matchMedia("(display-mode: standalone)");function a(){var on=!!(m&&m.matches)||navigator.standalone===true;if(on)d.setAttribute("data-app","");else d.removeAttribute("data-app");c();return on}if(a()&&location.pathname==="/"&&!location.hash)location.replace("/app"+location.search);if(m&&m.addEventListener)m.addEventListener("change",a);d.addEventListener("touchstart",function(){},{passive:true})})();`;
 
-function isStandalone(): boolean {
-  return (
-    window.matchMedia?.("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
+/** Is the site running as an installed app (not in a browser tab)? */
+export function isAppMode(): boolean {
+  return document.documentElement.hasAttribute("data-app");
 }
 
 function isIos(): boolean {
@@ -37,7 +42,7 @@ function isIos(): boolean {
 
 export function getInstallState(): InstallState {
   if (typeof window === "undefined") return "unavailable";
-  if (isStandalone()) return "installed";
+  if (isAppMode()) return "installed";
   if (window.__aioInstallPrompt) return "prompt";
   if (isIos()) return "ios";
   return "unavailable";
@@ -45,12 +50,7 @@ export function getInstallState(): InstallState {
 
 export function subscribeInstallState(onChange: () => void): () => void {
   window.addEventListener("aio-install-change", onChange);
-  const mq = window.matchMedia?.("(display-mode: standalone)");
-  mq?.addEventListener?.("change", onChange);
-  return () => {
-    window.removeEventListener("aio-install-change", onChange);
-    mq?.removeEventListener?.("change", onChange);
-  };
+  return () => window.removeEventListener("aio-install-change", onChange);
 }
 
 /** Shows the browser's install dialog. Resolves true if the person installed. */

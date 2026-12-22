@@ -1,26 +1,15 @@
-"use client";
-
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { Container } from "@/components/shared/container";
 import { SectionHeading } from "@/components/shared/section-heading";
-import { RevealGroup, revealItem } from "@/components/shared/reveal";
+import { RevealGroup } from "@/components/shared/reveal";
 import { cn } from "@/lib/utils";
-import { CATEGORIES, toolsByCategory } from "@/lib/tools-registry";
-import type { CategoryInfo } from "@/lib/tools-registry";
-import type { ToolCategory } from "@/lib/types";
-
-/** Category keys shown on the homepage, in display order. */
-const FEATURE_KEYS: ToolCategory[] = ["pdf", "image", "video", "audio", "document", "ai"];
-
-const FEATURE_CATEGORIES: CategoryInfo[] = FEATURE_KEYS.map(
-  (key) => CATEGORIES.find((c) => c.key === key)!,
-);
+import { CATEGORIES, categoryHref } from "@/lib/categories";
+import { toolsByCategory } from "@/lib/tools-registry";
 
 export function FeaturesSection() {
   return (
-    <section id="features" className="relative overflow-hidden py-20 sm:py-24">
+    <section id="features" className="relative overflow-hidden py-14 sm:py-24">
       {/* soft background accents */}
       <div className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute right-[8%] top-[12%] h-72 w-72 rounded-full bg-secondary/10 blur-3xl" />
@@ -39,18 +28,17 @@ export function FeaturesSection() {
         />
 
         <RevealGroup
-          className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
-          stagger={0.08}
+          className="mt-8 grid grid-cols-1 gap-3 sm:mt-14 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3"
         >
-          {FEATURE_CATEGORIES.map((category) => {
+          {CATEGORIES.map((category) => {
             const Icon = category.icon;
             const count = toolsByCategory(category.key).length;
 
             return (
-              <motion.div key={category.key} variants={revealItem}>
+              <div key={category.key}>
                 <Link
-                  href={`/tools#${category.key}`}
-                  className="group relative flex h-full flex-col gap-4 overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-card-hover"
+                  href={categoryHref(category.key)}
+                  className="group relative flex h-full items-center gap-4 overflow-hidden rounded-2xl border border-border bg-card p-4 sm:flex-col sm:items-stretch sm:p-6 shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-card-hover"
                 >
                   {/* hover glow accent */}
                   <span className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-brand-gradient opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-20" />
@@ -58,23 +46,23 @@ export function FeaturesSection() {
                   {/* gradient icon tile */}
                   <div
                     className={cn(
-                      "grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br text-white shadow-sm transition-transform duration-300 group-hover:scale-110",
+                      "grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-sm transition-transform duration-300 group-hover:scale-110",
                       category.gradient,
                     )}
                   >
                     <Icon className="h-6 w-6" strokeWidth={2.2} />
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <h3 className="font-display text-lg font-semibold leading-tight tracking-tight">
-                      {category.label}
+                      {category.label} <span className="text-sm font-medium text-muted-foreground sm:hidden">({count})</span>
                     </h3>
                     <p className="text-sm leading-relaxed text-muted-foreground">
                       {category.description}
                     </p>
                   </div>
 
-                  <div className="mt-auto flex items-center justify-between border-t border-border/60 pt-4">
+                  <div className="mt-auto hidden items-center justify-between border-t border-border/60 pt-4 sm:flex">
                     <span className={cn("text-sm font-semibold", category.accent)}>
                       {count} {count === 1 ? "tool" : "tools"}
                     </span>
@@ -84,7 +72,7 @@ export function FeaturesSection() {
                     </span>
                   </div>
                 </Link>
-              </motion.div>
+              </div>
             );
           })}
         </RevealGroup>

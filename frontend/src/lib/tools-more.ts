@@ -243,7 +243,7 @@ export const MORE_TOOLS: Tool[] = [
     options: [fixed("target", "png"), ...PAGE_OPTIONS],
     seo: {
       title: "PDF to PNG — Lossless Page Images Free",
-      description: "Convert PDF pages to PNG online for free, up to 300 DPI. Crisp text and diagrams, no watermark.",
+      description: "Convert PDF pages to PNG pictures online for free, up to 300 DPI. Crisp text and diagrams, only the pages you need, no watermark.",
       keywords: ["pdf to png", "pdf page to image", "high resolution pdf to png"],
     },
   },
@@ -524,7 +524,7 @@ export const MORE_TOOLS: Tool[] = [
     longDescription: "Mute Video takes the sound out and leaves the picture exactly as it was. It takes only a few seconds, because the video isn't re-encoded.",
     seo: {
       title: "Mute Video Online Free — Remove Audio from Video",
-      description: "Remove sound from a video online for free. Instant, with no quality loss and no watermark.",
+      description: "Remove the sound from a video online for free. Takes seconds, keeps the picture quality exactly the same, and adds no watermark.",
       keywords: ["mute video", "remove audio from video", "remove sound from mp4"],
     },
   },
@@ -574,7 +574,7 @@ export const MORE_TOOLS: Tool[] = [
     ],
     seo: {
       title: "Trim Audio Online Free — MP3 Cutter & Ringtone Maker",
-      description: "Cut MP3, WAV and M4A files online for free. Pick the start and end, and download. No watermark.",
+      description: "Cut MP3, WAV and M4A files online for free. Type the start and end second to make a ringtone or remove silence. No watermark.",
       keywords: ["mp3 cutter", "trim audio", "cut audio online", "ringtone maker"],
     },
   },
@@ -585,7 +585,7 @@ export const MORE_TOOLS: Tool[] = [
     longDescription: "Merge Audio plays your files one after another in a single MP3. Drag them into order first. Different formats can be mixed.",
     seo: {
       title: "Merge Audio Files Online Free — Join MP3s",
-      description: "Join MP3, WAV, M4A and other audio files into one, online and free. Choose the order and download.",
+      description: "Join MP3, WAV, M4A and other audio files into one MP3, online and free. Mix formats, drag them into order and download.",
       keywords: ["merge audio", "join mp3 files", "combine audio online", "audio joiner"],
     },
   },
@@ -843,7 +843,7 @@ export const MORE_TOOLS: Tool[] = [
     longDescription: "Opening a CSV directly in Excel can drop leading zeros and garble Hindi or accents. This tool makes a proper Excel file with codes, numbers and languages intact.",
     seo: {
       title: "CSV to Excel Converter Online Free (XLSX)",
-      description: "Convert CSV to XLSX online for free. Keeps leading zeros, long IDs and every language correct.",
+      description: "Convert CSV to a real Excel file (XLSX) online for free. Keeps leading zeros, long IDs, Hindi and every other language correct.",
       keywords: ["csv to excel", "csv to xlsx", "convert csv to excel online"],
     },
   },
@@ -854,7 +854,7 @@ export const MORE_TOOLS: Tool[] = [
     longDescription: "Excel to CSV exports the first sheet with the values you see, including the results of formulas. Dates use the year-month-day format every program understands.",
     seo: {
       title: "Excel to CSV Converter Online Free",
-      description: "Convert XLSX to CSV online for free. Keeps values, dates and every language correct.",
+      description: "Convert an Excel sheet (XLSX) to CSV online for free. Keeps formula results, dates and every language correct.",
       keywords: ["excel to csv", "xlsx to csv", "convert excel to csv online"],
     },
   },
@@ -865,7 +865,7 @@ export const MORE_TOOLS: Tool[] = [
     longDescription: "Excel to JSON reads the first sheet, uses the top row as field names and gives you a clean list of records.",
     seo: {
       title: "Excel to JSON Converter Online Free",
-      description: "Convert XLSX to JSON online for free. The first row becomes field names, and every row a record.",
+      description: "Convert an Excel sheet (XLSX) to JSON online for free. The first row becomes the field names, and every row becomes a record.",
       keywords: ["excel to json", "xlsx to json", "spreadsheet to json"],
     },
   },
@@ -876,7 +876,7 @@ export const MORE_TOOLS: Tool[] = [
     longDescription: "JSON to Excel turns your records into rows and nested fields into columns, with the header row frozen so it stays in view.",
     seo: {
       title: "JSON to Excel Converter Online Free (XLSX)",
-      description: "Convert JSON to an Excel workbook online for free. Nested data is flattened into columns.",
+      description: "Convert JSON to an Excel workbook online for free. Nested data becomes columns, and the header row stays in view.",
       keywords: ["json to excel", "json to xlsx", "convert json to excel online"],
     },
   },

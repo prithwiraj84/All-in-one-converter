@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/ai", tags=["ai"])
 DOCS = {".pdf", ".txt"}                 # summarizer (extractive)
 DOC_TEXT = {".pdf", ".docx", ".txt"}    # TTS + translator
 IMG = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tiff", ".tif"}
-AV = {".mp3", ".wav", ".ogg", ".flac", ".aac", ".m4a", ".mp4", ".webm", ".mov", ".avi", ".mkv"}
+AV = {".mp3", ".wav", ".ogg", ".opus", ".flac", ".aac", ".m4a", ".mp4", ".webm", ".mov", ".avi", ".mkv"}
 
 
 @router.post("/summarize", response_model=JobResult)

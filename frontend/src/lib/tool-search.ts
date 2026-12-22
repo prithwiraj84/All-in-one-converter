@@ -176,6 +176,3 @@ export function searchTools(query: string, limit = Infinity): Tool[] {
   }
   return [];
 }
-
-/** Example searches shown to first-time visitors. */
-export const SEARCH_EXAMPLES = ["Compress PDF", "JPG to PNG", "PDF to Word", "QR code", "Remove background"];

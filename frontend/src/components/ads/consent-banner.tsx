@@ -24,7 +24,7 @@ export function ConsentBanner() {
   if (!mounted || consent !== null) return null;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[70] p-3 sm:p-4">
+    <div className="safe-x fixed bottom-[var(--app-tabs)] z-[70] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] app:pb-3 sm:p-4">
       <div className="mx-auto flex max-w-3xl flex-col gap-3 rounded-2xl border border-border bg-card/95 p-4 shadow-card-hover backdrop-blur sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
@@ -39,7 +39,7 @@ export function ConsentBanner() {
             .
           </p>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 gap-2 [&>button]:h-11 [&>button]:flex-1">
           <Button variant="outline" size="sm" onClick={() => setConsent("rejected")}>
             Reject non-essential
           </Button>

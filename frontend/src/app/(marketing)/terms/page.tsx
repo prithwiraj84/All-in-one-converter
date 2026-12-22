@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site-config";
 import { getSiteSettings } from "@/lib/site-settings";
 import { getPlanCatalog } from "@/lib/plan-catalog-server";
@@ -8,11 +9,7 @@ import { LegalPage, H2, P, UL } from "@/components/legal/legal-page";
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteSettings();
-  return {
-    title: "Terms of Service",
-    description: `The terms and conditions for using ${site.site_name}.`,
-    alternates: { canonical: "/terms" },
-  };
+  return pageMetadata({ title: "Terms of Service", description: `The terms for using ${site.site_name}: accounts, plans and payments, student and referral offers, fair use, your files and your rights.`, path: "/terms" });
 }
 
 const UPDATED = "December 22, 2026";

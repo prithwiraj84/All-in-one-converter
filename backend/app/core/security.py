@@ -145,7 +145,7 @@ ALLOWED_EXTENSIONS = {
     # images
     ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tiff", ".tif", ".heic", ".heif",
     # audio
-    ".mp3", ".wav", ".ogg", ".flac", ".aac", ".m4a",
+    ".mp3", ".wav", ".ogg", ".opus", ".flac", ".aac", ".m4a",
     # video
     ".mp4", ".webm", ".mov", ".avi", ".mkv",
     # archives

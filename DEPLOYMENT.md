@@ -362,3 +362,23 @@ Or just `docker compose up --build` for both at once (see README).
 - **Liveness:** `GET /api/health` → `{ status, version, capabilities: { ffmpeg, tesseract, libreoffice } }`
 - **API docs:** `GET /docs` (Swagger) and `/redoc`
 - **Sitemap:** `GET /sitemap.xml` · **Robots:** `GET /robots.txt`
+
+---
+
+## 8. Search engines and AI assistants
+
+The site already sends everything they need: `/sitemap.xml` with true dates, `/robots.txt` that lets every
+search and AI crawler in, `/llms.txt` with a plain-text overview, and structured data on every page. These
+steps are done once, by the owner of the domain:
+
+1. **Google:** open [Search Console](https://search.google.com/search-console), add the site, choose
+   *HTML tag*, and put the code in Render as `GOOGLE_SITE_VERIFICATION`. Deploy, press **Verify**, then
+   submit `sitemap.xml` under *Sitemaps*.
+2. **Bing** (also used by Copilot and ChatGPT search): open [Bing Webmaster Tools](https://www.bing.com/webmasters)
+   and choose *Import from Google Search Console*.
+3. **New pages:** nothing to do. After each deployment `.github/workflows/indexnow.yml` waits until the new
+   version is live and sends the changed addresses to IndexNow. Google finds them through the sitemap.
+   To send every page again: *Actions → Tell search engines about new pages → Run workflow*.
+
+Crawlers give up on slow servers, so keep the site awake (§3.2) or use a paid Render plan. The same site on
+the `onrender.com` address is marked `noindex`, so it doesn't compete with the main domain.

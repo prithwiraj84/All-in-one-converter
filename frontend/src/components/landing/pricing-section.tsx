@@ -99,7 +99,7 @@ export async function PricingSection() {
             <PlanCta plan={plan.key} defaultCta={plan.cta || `Get ${plan.name}`} variant={highlighted ? "gradient" : "outline"} />
           ) : plan.key === FREE_PLAN ? (
             <Button asChild size="lg" variant={highlighted ? "gradient" : "outline"} className="mt-8 w-full">
-              <Link href="/signup">{plan.cta || "Start Free"}</Link>
+              <Link href="/signup" prefetch={false}>{plan.cta || "Start Free"}</Link>
             </Button>
           ) : (
             // Visible but not sold online (e.g. a custom or partner plan).

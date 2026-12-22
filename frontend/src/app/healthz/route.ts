@@ -14,6 +14,8 @@ let refreshed = false;
  * they were at build time — with old prices or site settings if an admin has
  * changed them since. The host calls this before it sends visitors here, so the
  * first call after a start marks that content as outdated.
+ *
+ * `commit` tells scripts/indexnow.mjs when a new version is live.
  */
 export async function GET() {
   if (!refreshed) {
@@ -21,5 +23,5 @@ export async function GET() {
     revalidateTag(SITE_SETTINGS_TAG);
     revalidateTag(PLANS_TAG);
   }
-  return Response.json({ status: "ok" }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ status: "ok", commit: process.env.RENDER_GIT_COMMIT ?? null }, { headers: { "Cache-Control": "no-store" } });
 }

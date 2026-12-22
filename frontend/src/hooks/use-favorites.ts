@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { getClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { useUser } from "./use-user";
 
 /**
@@ -36,6 +36,14 @@ function writeLocal(list: string[]) {
   }
 }
 
+async function saveFavorites(uid: string, list: string[]) {
+  try {
+    await (await getClient()).from("profiles").update({ favorite_tools: list }).eq("id", uid);
+  } catch {
+    /* offline: they're still saved in this browser */
+  }
+}
+
 export function useFavorites() {
   const { user, loading } = useUser();
   const list = useSyncExternalStore(
@@ -57,18 +65,15 @@ export function useFavorites() {
       emit(local);
       return;
     }
-    createClient()
-      .from("profiles")
-      .select("favorite_tools")
-      .eq("id", uid)
-      .maybeSingle()
+    getClient()
+      .then((supabase) => supabase.from("profiles").select("favorite_tools").eq("id", uid).maybeSingle())
       .then(({ data }) => {
         const saved = ((data?.favorite_tools as string[] | null) ?? []).filter(Boolean);
         // Keep stars added before signing in.
         const merged = [...saved, ...local.filter((s) => !saved.includes(s))];
         emit(merged);
         if (merged.length !== saved.length) {
-          createClient().from("profiles").update({ favorite_tools: merged }).eq("id", uid).then(() => undefined);
+          void saveFavorites(uid, merged);
         }
       });
   }, [user, loading]);
@@ -79,7 +84,7 @@ export function useFavorites() {
       emit(next);
       writeLocal(next);
       if (user && isSupabaseConfigured()) {
-        createClient().from("profiles").update({ favorite_tools: next }).eq("id", user.id).then(() => undefined);
+        void saveFavorites(user.id, next);
       }
       return next.includes(slug);
     },

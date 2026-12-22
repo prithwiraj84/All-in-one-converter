@@ -19,7 +19,7 @@ Runner = Callable[[str, list, object], JobResult]
 
 IMG = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tiff", ".tif", ".heic", ".heif"}
 VIDEO = {".mp4", ".webm", ".mov", ".avi", ".mkv"}
-AUDIO = {".mp3", ".wav", ".ogg", ".flac", ".aac", ".m4a"}
+AUDIO = {".mp3", ".wav", ".ogg", ".opus", ".flac", ".aac", ".m4a"}
 DOCX = {".doc", ".docx", ".odt", ".rtf", ".txt"}
 XLSX = {".xls", ".xlsx", ".ods", ".csv"}
 PPTX = {".ppt", ".pptx", ".odp"}

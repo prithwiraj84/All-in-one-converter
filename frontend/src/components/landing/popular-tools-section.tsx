@@ -1,11 +1,8 @@
-"use client";
-
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Container } from "@/components/shared/container";
 import { SectionHeading } from "@/components/shared/section-heading";
-import { RevealGroup, revealItem } from "@/components/shared/reveal";
+import { RevealGroup } from "@/components/shared/reveal";
 import { Button } from "@/components/ui/button";
 import { TOOLS, getCategory, getTool, type Tool } from "@/lib/tools-registry";
 import { cn } from "@/lib/utils";
@@ -30,7 +27,7 @@ const POPULAR: Tool[] = POPULAR_SLUGS.map((slug) => getTool(slug)).filter((t): t
 
 export function PopularToolsSection() {
   return (
-    <section id="popular-tools" className="relative overflow-hidden py-16 sm:py-24">
+    <section id="popular-tools" className="relative overflow-hidden py-14 sm:py-24">
       <div className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute right-[8%] top-[10%] h-72 w-72 rounded-full bg-secondary/10 blur-3xl" />
         <div className="absolute inset-0 bg-grid opacity-40" />
@@ -49,13 +46,12 @@ export function PopularToolsSection() {
 
         <RevealGroup
           className="mt-10 grid grid-cols-2 gap-3 sm:mt-14 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5"
-          stagger={0.05}
         >
           {POPULAR.map((tool) => {
             const category = getCategory(tool.category);
             const Icon = tool.icon;
             return (
-              <motion.div key={tool.slug} variants={revealItem}>
+              <div key={tool.slug}>
                 <Link
                   href={`/${tool.slug}`}
                   className="group relative flex h-full flex-col gap-3 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-card-hover sm:p-5"
@@ -83,7 +79,7 @@ export function PopularToolsSection() {
                   </div>
                   <span className={cn("mt-auto text-xs font-semibold", category.accent)}>{category.short}</span>
                 </Link>
-              </motion.div>
+              </div>
             );
           })}
         </RevealGroup>

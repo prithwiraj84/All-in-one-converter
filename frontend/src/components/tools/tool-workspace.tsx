@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Check,
   CheckCircle2,
@@ -16,12 +15,12 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
-import { getTool } from "@/lib/tools-registry";
+import type { Tool } from "@/lib/tools-registry";
 import { isClientTool } from "@/lib/client-tools";
 import { useToolRunner } from "@/hooks/use-tool-runner";
 import { useUser } from "@/hooks/use-user";
 import { usePlan } from "@/hooks/use-plan";
-import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { accessToken, isSupabaseConfigured } from "@/lib/supabase/client";
 import { downloadUrl, triggerDownload } from "@/lib/api";
 import {
   clearPendingDownload,
@@ -61,10 +60,14 @@ function StepLabel({ n, done, children }: { n: number; done?: boolean; children:
   );
 }
 
-export function ToolWorkspace({ slug }: { slug: string }) {
-  const tool = getTool(slug);
+/** The parts of a tool the screen needs. The page passes them in, so visitors
+ *  don't download the list of every tool. */
+export type WorkspaceTool = Omit<Tool, "icon" | "seo" | "longDescription" | "faqs">;
+
+export function ToolWorkspace({ tool, icon }: { tool: WorkspaceTool; icon: ReactNode }) {
+  const { slug } = tool;
   const [files, setFiles] = useState<File[]>([]);
-  const [options, setOptions] = useState<OptionValues>(() => defaultOptionValues(tool?.options));
+  const [options, setOptions] = useState<OptionValues>(() => defaultOptionValues(tool.options));
   const { state, run, cancel, reset } = useToolRunner(tool);
   const { user, loading: authLoading } = useUser();
   const { limits, tasksToday, storageUsed, loggedIn, ready: planReady, bumpTasks } = usePlan();
@@ -82,7 +85,6 @@ export function ToolWorkspace({ slug }: { slug: string }) {
 
   // Files dropped elsewhere on the site (or imported) for this tool.
   useEffect(() => {
-    if (!tool) return;
     const handed = takePendingFiles(slug);
     if (handed?.length) setFiles(tool.multiple ? handed : handed.slice(0, 1));
   }, [slug, tool]);
@@ -91,7 +93,7 @@ export function ToolWorkspace({ slug }: { slug: string }) {
   const busyRef = useRef(false);
   busyRef.current = state.stage === "uploading" || state.stage === "processing";
   useEffect(() => {
-    if (!tool || tool.workspace) return;
+    if (tool.workspace) return;
     setDropTarget({
       slug,
       title: tool.title,
@@ -116,7 +118,7 @@ export function ToolWorkspace({ slug }: { slug: string }) {
   useEffect(() => {
     const busyNow = state.stage === "uploading" || state.stage === "processing";
     if (wasBusy.current && !busyNow && (state.stage === "done" || state.stage === "error")) {
-      if (document.hidden && "Notification" in window && Notification.permission === "granted" && tool) {
+      if (document.hidden && "Notification" in window && Notification.permission === "granted") {
         try {
           const n = new Notification(state.stage === "done" ? "Your file is ready ✅" : "Conversion failed", {
             body: state.stage === "done" ? `${tool.title} finished — come back to download it.` : `${tool.title} couldn't finish. Tap to retry.`,
@@ -160,10 +162,7 @@ export function ToolWorkspace({ slug }: { slug: string }) {
     toast.success("Download started");
   }
 
-  if (!tool) return null;
-
   const busy = state.stage === "uploading" || state.stage === "processing";
-  const Icon = tool.icon;
   const clientTool = isClientTool(tool.slug);
   const hasVisibleOptions = (tool.options ?? []).some((o) => !(o.type === "select" && o.hidden));
 
@@ -219,16 +218,7 @@ export function ToolWorkspace({ slug }: { slug: string }) {
       }
     }
 
-    let token: string | undefined;
-    try {
-      const supabase = createClient();
-      const { data } = await supabase.auth.getSession();
-      token = data.session?.access_token;
-    } catch {
-      /* anonymous usage is allowed */
-    }
-
-    const result = await run(files, mergedOptions, token);
+    const result = await run(files, mergedOptions, await accessToken());
 
     // Only *server* tasks count against quota/history. A client result never
     // hit the backend; one that fell back to the server (result.client unset)
@@ -284,11 +274,9 @@ export function ToolWorkspace({ slug }: { slug: string }) {
       )}
 
       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-      {/* header */}
-      <div className="flex items-center gap-3 border-b border-border bg-surface/60 px-6 py-4">
-        <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-gradient text-white">
-          <Icon className="h-5 w-5" />
-        </span>
+      {/* Phones show the title right above this card already. */}
+      <div className="hidden items-center gap-3 border-b border-border bg-surface/60 px-6 py-4 sm:flex">
+        <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-gradient text-white [&>svg]:h-5 [&>svg]:w-5">{icon}</span>
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-base font-semibold leading-tight">{tool.title}</h2>
           <p className="text-xs text-muted-foreground">{tool.description}</p>
@@ -296,26 +284,14 @@ export function ToolWorkspace({ slug }: { slug: string }) {
         <FavoriteButton slug={tool.slug} title={tool.title} />
       </div>
 
-      <div className="p-6">
-        <AnimatePresence mode="wait">
+      <div className="p-4 sm:p-6">
           {/* ── DONE ─────────────────────────────────────────── */}
           {state.stage === "done" && state.result ? (
-            <motion.div
-              key="done"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="space-y-5"
-            >
+            <div key="done" className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-5">
               <div className="flex flex-col items-center gap-3 rounded-xl bg-success/5 py-8 text-center">
-                <motion.span
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ type: "spring", stiffness: 260, damping: 18 }}
-                  className="grid h-14 w-14 place-items-center rounded-full bg-success/15 text-success"
-                >
+                <span className="animate-in zoom-in-50 duration-300 grid h-14 w-14 place-items-center rounded-full bg-success/15 text-success">
                   <CheckCircle2 className="h-8 w-8" />
-                </motion.span>
+                </span>
                 <div>
                   <p className="font-display text-lg font-semibold">All done!</p>
                   <p className="text-sm text-muted-foreground">
@@ -388,55 +364,6 @@ export function ToolWorkspace({ slug }: { slug: string }) {
                 </div>
               )}
 
-              <div className="flex flex-col gap-2 sm:flex-row">
-                {tool.resultType === "file" &&
-                  state.result.download_url &&
-                  (authLoading ? (
-                    <Button variant="gradient" size="lg" className="flex-1" disabled>
-                      <Loader2 className="h-4 w-4 animate-spin" /> Preparing…
-                    </Button>
-                  ) : allowDownload ? (
-                    <Button
-                      variant="gradient"
-                      size="lg"
-                      className="flex-1"
-                      onClick={() =>
-                        triggerDownload(
-                          resolveDl(state.result!.download_url!),
-                          state.result!.output_filename,
-                        )
-                      }
-                    >
-                      <Download className="h-4 w-4" />
-                      {state.result.files && state.result.files.length > 0
-                        ? "Download all (.zip)"
-                        : "Download"}
-                    </Button>
-                  ) : null)}
-                {manyLocal && !authLoading && allowDownload && (
-                  <Button variant="gradient" size="lg" className="flex-1" onClick={downloadAll}>
-                    <Download className="h-4 w-4" /> Download all (.zip)
-                  </Button>
-                )}
-                <Button variant="outline" size="lg" className="flex-1" onClick={handleReset}>
-                  <RotateCcw className="h-4 w-4" /> Convert another
-                </Button>
-              </div>
-
-              {tool.resultType === "file" && state.result.download_url && allowDownload && !authLoading && !isClientResult && user && (
-                <ShareButton
-                  downloadUrl={state.result.download_url}
-                  filename={state.result.output_filename ?? "file"}
-                  size="lg"
-                  className="w-full"
-                />
-              )}
-
-              <FeedbackThumbs tool={tool.slug} />
-
-              {/* Ad shown to free/consented users only (Pro users see nothing). */}
-              <AdUnit minHeight={100} />
-
               {/* Free to try, sign in to download (server AND in-browser results) */}
               {tool.resultType === "file" &&
                 (state.result.download_url || manyLocal) &&
@@ -459,16 +386,59 @@ export function ToolWorkspace({ slug }: { slug: string }) {
                     redirectTo={`/${slug}`}
                   />
                 )}
-            </motion.div>
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                {tool.resultType === "file" &&
+                  state.result.download_url &&
+                  (authLoading ? (
+                    <Button variant="gradient" size="lg" className="sm:flex-1" disabled>
+                      <Loader2 className="h-4 w-4 animate-spin" /> Preparing…
+                    </Button>
+                  ) : allowDownload ? (
+                    <Button
+                      variant="gradient"
+                      size="lg"
+                      className="sm:flex-1"
+                      onClick={() =>
+                        triggerDownload(
+                          resolveDl(state.result!.download_url!),
+                          state.result!.output_filename,
+                        )
+                      }
+                    >
+                      <Download className="h-4 w-4" />
+                      {state.result.files && state.result.files.length > 0
+                        ? "Download all (.zip)"
+                        : "Download"}
+                    </Button>
+                  ) : null)}
+                {manyLocal && !authLoading && allowDownload && (
+                  <Button variant="gradient" size="lg" className="sm:flex-1" onClick={downloadAll}>
+                    <Download className="h-4 w-4" /> Download all (.zip)
+                  </Button>
+                )}
+                <Button variant="outline" size="lg" className="sm:flex-1" onClick={handleReset}>
+                  <RotateCcw className="h-4 w-4" /> Convert another
+                </Button>
+              </div>
+
+              {tool.resultType === "file" && state.result.download_url && allowDownload && !authLoading && !isClientResult && user && (
+                <ShareButton
+                  downloadUrl={state.result.download_url}
+                  filename={state.result.output_filename ?? "file"}
+                  size="lg"
+                  className="w-full"
+                />
+              )}
+
+              <FeedbackThumbs tool={tool.slug} />
+
+              {/* Ad shown to free/consented users only (Pro users see nothing). */}
+              <AdUnit minHeight={100} />
+            </div>
           ) : busy ? (
             /* ── BUSY ───────────────────────────────────────── */
-            <motion.div
-              key="busy"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex flex-col items-center gap-5 py-10 text-center"
-            >
+            <div key="busy" className="animate-in fade-in duration-300 flex flex-col items-center gap-5 py-10 text-center">
               <Loader size={64} />
               <div className="w-full max-w-sm space-y-2">
                 <p className="font-medium">
@@ -521,19 +491,18 @@ export function ToolWorkspace({ slug }: { slug: string }) {
                   Long conversions also email you when they finish (change this in Settings).
                 </p>
               )}
-            </motion.div>
+            </div>
           ) : (
             /* ── IDLE / ERROR ───────────────────────────────── */
-            <motion.div
-              key="idle"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="space-y-5"
-            >
-              <StepLabel n={1} done={files.length > 0}>
-                Add your {tool.multiple ? "files" : "file"}
-              </StepLabel>
+            <div key="idle" className="animate-in fade-in duration-300 space-y-5">
+              <div className="flex items-center justify-between">
+                <StepLabel n={1} done={files.length > 0}>
+                  Add your {tool.multiple ? "files" : "file"}
+                </StepLabel>
+                <div className="-my-2 -mr-1 sm:hidden">
+                  <FavoriteButton slug={tool.slug} title={tool.title} />
+                </div>
+              </div>
               <FileDropzone
                 files={files}
                 onChange={setFiles}
@@ -562,7 +531,7 @@ export function ToolWorkspace({ slug }: { slug: string }) {
               )}
 
               {files.length > 0 && (
-                <StepLabel n={hasVisibleOptions ? 3 : 2}>Click to {tool.actionLabel.toLowerCase()}</StepLabel>
+                <StepLabel n={hasVisibleOptions ? 3 : 2}>Press to {tool.actionLabel.toLowerCase()}</StepLabel>
               )}
               <Button
                 variant="gradient"
@@ -583,9 +552,8 @@ export function ToolWorkspace({ slug }: { slug: string }) {
                       ? `Done in your browser when it can open the file. Otherwise it's sent encrypted to our server and deleted within ${formatRetention(limits.retentionMinutes)}.`
                       : `Files are encrypted in transit and deleted automatically within ${formatRetention(limits.retentionMinutes)}.`}
               </p>
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
       </div>
       </div>
     </div>

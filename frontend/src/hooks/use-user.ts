@@ -1,38 +1,49 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { User } from "@supabase/supabase-js";
-import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { getClient, hasSession, isSupabaseConfigured } from "@/lib/supabase/client";
 
-/**
- * Subscribes to the Supabase auth session in client components.
- * Returns the current user (or null) and a loading flag.
- */
-export function useUser() {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+type State = { user: User | null; loading: boolean };
 
-  useEffect(() => {
-    if (!isSupabaseConfigured()) {
-      setLoading(false);
-      return;
-    }
-    const supabase = createClient();
+const LOADING: State = { user: null, loading: true };
+let state = LOADING;
+let watching = false;
+const listeners = new Set<() => void>();
 
-    supabase.auth.getUser().then(({ data }) => {
-      setUser(data.user ?? null);
-      setLoading(false);
+function set(user: User | null) {
+  if (!state.loading && state.user === user) return;
+  state = { user, loading: false };
+  listeners.forEach((l) => l());
+}
+
+/** Starts following the session. Signed-out visitors never load the library. */
+function start() {
+  if (watching) return;
+  if (!isSupabaseConfigured() || !hasSession()) return set(null);
+  watching = true;
+  getClient()
+    .then((supabase) => {
+      supabase.auth.getUser().then(({ data }) => set(data.user ?? null), () => set(null));
+      supabase.auth.onAuthStateChange((event, session) => {
+        // The first event can come from a cookie that getUser() is still checking.
+        if (event !== "INITIAL_SESSION" || session) set(session?.user ?? null);
+      });
+    })
+    .catch(() => {
+      watching = false; // offline: try again on the next page
+      set(null);
     });
+}
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
 
-    return () => subscription.unsubscribe();
-  }, []);
-
-  return { user, loading };
+/** The signed-in user (or null) and a loading flag, shared by every component. */
+export function useUser(): State {
+  const current = useSyncExternalStore(subscribe, () => state, () => LOADING);
+  useEffect(start, []);
+  return current;
 }

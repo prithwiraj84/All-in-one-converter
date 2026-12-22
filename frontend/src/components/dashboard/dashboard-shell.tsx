@@ -33,6 +33,7 @@ import type { SubscriptionPlan } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { usePlans } from "@/providers/plans-provider";
 import { useFeaturedPlan, upgradePitch } from "@/components/featured-upgrade";
+import { AppTabs } from "@/components/pwa/app-bars";
 import { AdminSidebar } from "./admin/admin-sidebar";
 import { sectionInfo } from "./admin/nav";
 import type { CatalogPlan } from "@/lib/plan-catalog";
@@ -135,7 +136,7 @@ function NavList({
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all",
+              "group flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all",
               active
                 ? "bg-primary/10 text-primary"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -297,7 +298,7 @@ export function DashboardShell({ children, user }: DashboardShellProps) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-9 w-9"
+                  className="h-11 w-11"
                   onClick={() => setMobileOpen(false)}
                   aria-label="Close menu"
                 >
@@ -328,7 +329,7 @@ export function DashboardShell({ children, user }: DashboardShellProps) {
             <Button
               variant="ghost"
               size="icon"
-              className="h-9 w-9"
+              className="h-11 w-11"
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
             >
@@ -360,10 +361,11 @@ export function DashboardShell({ children, user }: DashboardShellProps) {
         </header>
 
         {/* Content */}
-        <main className="flex-1">
+        <main className="flex-1 app:pb-[var(--app-tabs)]">
           <div className={cn("mx-auto p-4 sm:p-6 lg:p-8", inAdmin ? "max-w-7xl" : "max-w-6xl")}>{children}</div>
         </main>
       </div>
+      <AppTabs />
     </div>
   );
 }

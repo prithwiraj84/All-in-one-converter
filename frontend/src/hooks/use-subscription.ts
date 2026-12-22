@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { getClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { getMyPlan } from "@/lib/business-api";
 import { useUser } from "./use-user";
 
@@ -40,7 +40,7 @@ export function useSubscription() {
       .catch(async () => {
         // Backend unavailable → fall back to the user's own profile plan.
         try {
-          const { data } = await createClient()
+          const { data } = await (await getClient())
             .from("profiles")
             .select("plan, pro_until")
             .eq("id", user.id)

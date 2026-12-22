@@ -1,4 +1,6 @@
 import { isClientTool } from "./client-tools";
+import { formatLabels, joinFormats } from "./file-types";
+import { TOOL_FAQS } from "./tool-faqs";
 import type { Tool, WorkspaceKind } from "./tools-registry";
 
 /**
@@ -109,6 +111,7 @@ export function toolFaqs(tool: Tool): { question: string; answer: string }[] {
     server: "Yes. Files are sent over an encrypted connection and deleted automatically {retention}. We never sell your files.",
   };
   return [
+    ...(tool.faqs ?? TOOL_FAQS[tool.slug] ?? []),
     {
       question: `Is ${tool.title} free to use?`,
       answer: isCalculator(tool)
@@ -117,4 +120,31 @@ export function toolFaqs(tool: Tool): { question: string; answer: string }[] {
     },
     { question: isTyped(tool) ? "Is what I enter private?" : "Are my files safe?", answer: safe[place] },
   ];
+}
+
+/** One sentence on where a tool works, for llms.txt. */
+export const PLACE_LABELS: Record<Place, string> = {
+  browser: "Runs in the browser, no upload.",
+  first: "Runs in the browser when possible, otherwise on the server.",
+  mixed: "Runs in the browser, with one step on the server.",
+  server: "Runs on the server.",
+};
+
+/** Plain facts for the "At a glance" table. Placeholders come from the plan settings. */
+export function toolFacts(tool: Tool): [label: string, value: string][] {
+  const place = toolPlace(tool);
+  const where: Record<Place, string> = {
+    browser: "In your browser. Nothing is uploaded",
+    first: "In your browser when it can open the file, otherwise on our server",
+    mixed: "In your browser, with one step on our server",
+    server: "On our server, over an encrypted connection",
+  };
+  const facts: [string, string][] = [["Price", isCalculator(tool) ? "Free" : "Free, with no watermark"]];
+  if (tool.accept.length) facts.push(["Works with", `${joinFormats(formatLabels(tool.accept)).replace(" or ", " and ")}${tool.multiple ? ", several files at once" : ""}`]);
+  if (tool.accept.length && !tool.workspace) facts.push(["Largest file", "{file_limits}"]);
+  facts.push(["Where it runs", where[place]]);
+  if (place !== "browser") facts.push(["Uploads are deleted", "Automatically {retention}"]);
+  facts.push(["Account", isCalculator(tool) ? "Not needed" : "Free sign-in, only to download"]);
+  facts.push(["Devices", "Any phone, tablet or computer with a browser"]);
+  return facts;
 }

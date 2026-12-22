@@ -33,7 +33,7 @@ export function ToolCard({ tool, className }: { tool: Tool; className?: string }
         <h3 className="flex flex-wrap items-center gap-1.5 font-display text-[15px] font-semibold leading-tight">
           {tool.title}
           {tool.popular && (
-            <span className="rounded-full bg-accent/10 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-accent">
+            <span className="rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-semibold text-cyan-800">
               Popular
             </span>
           )}

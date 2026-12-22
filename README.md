@@ -123,7 +123,7 @@ Per-IP rate limiting, upload validation, hardening headers, **auto file deletion
 <td width="33%" valign="top">
 
 ### 🔎 SEO-Ready
-Per-tool metadata, OpenGraph, JSON-LD (WebApplication + FAQ + Breadcrumb), sitemap & robots.
+Metadata and share cards on every page, JSON-LD, a page per tool category, sitemap, robots, `/llms.txt` for AI assistants & IndexNow.
 
 </td>
 </tr>
@@ -161,7 +161,9 @@ Per-tool metadata, OpenGraph, JSON-LD (WebApplication + FAQ + Breadcrumb), sitem
 
 Light and private work (editing, cropping, forms, utilities) runs in the visitor's browser. Heavy work (video, OCR, Office files, AI) runs on the backend. A few tools try the browser first and use the backend when the browser can't open the file. [`frontend/src/lib/tool-place.ts`](frontend/src/lib/tool-place.ts) decides which wording each page shows.
 
-How-to guides live in [`frontend/src/lib/guides.ts`](frontend/src/lib/guides.ts). Add an entry and it appears on `/guides`, on the pages of the tools it names, and in the sitemap.
+How-to guides live in [`frontend/src/lib/guides.ts`](frontend/src/lib/guides.ts). Add an entry and it appears on `/guides`, on the pages of the tools it names, and in the sitemap. When you change tool texts, move `TOOLS_UPDATED` in [`frontend/src/lib/seo.ts`](frontend/src/lib/seo.ts) (guides: `GUIDES_UPDATED`), so search engines know what is new.
+
+**Installed app.** On phones and tablets the installed app opens at `/app`: search, "Open a file", quick tools and recently used tools, with tabs at the bottom instead of the website's header and footer. Style something for the app only with the `app:` Tailwind variant.
 
 </div>
 
@@ -394,6 +396,8 @@ Deploy both services with the included [`render.yaml`](render.yaml) blueprint. S
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key (`sb_publishable_…`) |
 | `NEXT_PUBLIC_API_URL` | Backend base URL (e.g. `http://localhost:8000`) |
 | `NEXT_PUBLIC_SITE_URL` | Public site URL (for SEO / sitemap) |
+| `GOOGLE_SITE_VERIFICATION` | Optional: code from Google Search Console ("HTML tag" method) |
+| `BING_SITE_VERIFICATION` | Optional: code from Bing Webmaster Tools |
 
 **Backend** (`backend/.env`)
 

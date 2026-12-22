@@ -1,7 +1,10 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { CATEGORIES, toolsByCategory } from "@/lib/tools-registry";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { CATEGORIES, categoryHref } from "@/lib/categories";
+import { toolsByCategory } from "@/lib/tools-registry";
 import { searchTools } from "@/lib/tool-search";
 import type { ToolCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -34,7 +37,7 @@ export function ToolsBrowser() {
           <SearchField
             value={query}
             onChange={setQuery}
-            placeholder="Search tools — e.g. compress PDF"
+            placeholder="e.g. compress PDF"
             inputProps={{ "aria-label": "Search tools" }}
           />
           <div
@@ -51,7 +54,7 @@ export function ToolsBrowser() {
                   aria-selected={category === c.key}
                   onClick={() => setCategory(c.key)}
                   className={cn(
-                    "min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium transition-colors",
+                    "min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium transition-colors",
                     category === c.key
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
@@ -105,7 +108,7 @@ export function ToolsBrowser() {
           const CategoryIcon = cat.icon;
           return (
             <Fragment key={cat.key}>
-              <section id={cat.key} className="scroll-mt-44 border-t border-border/60 py-10 first-of-type:border-t-0 sm:py-16">
+              <section id={cat.key} className="scroll-mt-44 border-t border-border/60 py-8 first-of-type:border-t-0 sm:py-16">
                 <Container size="wide">
                   <Reveal>
                     <div className="flex items-start gap-3 sm:gap-4">
@@ -120,10 +123,15 @@ export function ToolsBrowser() {
                       <div>
                         <h2 className="font-display text-xl font-bold tracking-tight sm:text-3xl">{cat.label}</h2>
                         <p className="mt-1 max-w-2xl text-sm text-muted-foreground sm:text-base">{cat.description}</p>
+                        {tools.length > 1 && (
+                          <Link href={categoryHref(cat.key)} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary">
+                            Which one do I need? <ArrowRight className="h-4 w-4" />
+                          </Link>
+                        )}
                       </div>
                     </div>
                   </Reveal>
-                  <div className="mt-6 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:mt-6 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
                     {tools.map((tool) => (
                       <ToolCard key={tool.slug} tool={tool} />
                     ))}

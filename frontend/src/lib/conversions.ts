@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/client";
+import { getClient } from "@/lib/supabase/client";
 import { RETENTION_MINUTES } from "./plans";
 import { fileExt } from "./utils";
 import type { JobResult } from "./types";
@@ -51,7 +51,7 @@ export async function recordConversion(
   userId: string,
   args: { tool: string; sourceFile?: string; result: JobResult },
 ): Promise<void> {
-  const supabase = createClient();
+  const supabase = await getClient();
   const { tool, sourceFile, result } = args;
   const status = result.status === "failed" ? "failed" : "completed";
 

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useUser } from "@/hooks/use-user";
-import { createClient } from "@/lib/supabase/client";
+import { accessToken } from "@/lib/supabase/client";
 import { API_BASE } from "@/lib/api";
 
 /**
@@ -19,8 +19,7 @@ export function WelcomeOnboard() {
     sessionStorage.setItem("aio-welcome-checked", "1");
     (async () => {
       try {
-        const { data } = await createClient().auth.getSession();
-        const token = data.session?.access_token;
+        const token = await accessToken();
         if (!token) return;
         await fetch(`${API_BASE}/api/me/welcome`, {
           method: "POST",

@@ -1,12 +1,16 @@
 "use client";
 
-import { useId, useMemo, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Search, X } from "lucide-react";
-import { getCategory, type Tool } from "@/lib/tools-registry";
-import { SEARCH_EXAMPLES, searchTools } from "@/lib/tool-search";
+import { getCategory } from "@/lib/categories";
+import type { Tool } from "@/lib/tools-registry";
 import { cn } from "@/lib/utils";
+
+const EXAMPLES = ["Compress PDF", "JPG to PNG", "PDF to Word", "QR code", "Remove background"];
+
+type Search = typeof import("@/lib/tool-search").searchTools;
 
 /** Big, friendly search input (16px text so phones don't zoom in on focus). */
 export function SearchField({
@@ -114,7 +118,15 @@ export function ToolSearch({
   const [active, setActive] = useState(0);
   const router = useRouter();
   const listId = useId();
-  const results = useMemo(() => searchTools(query, limit), [query, limit]);
+  // The tool list is a separate download, fetched when someone starts searching.
+  const [search, setSearch] = useState<{ find: Search } | null>(null);
+  const load = useCallback(() => {
+    void import("@/lib/tool-search").then((m) => setSearch({ find: m.searchTools }), () => undefined);
+  }, []);
+  useEffect(() => {
+    if (query && !search) load();
+  }, [query, search, load]);
+  const results = useMemo(() => search?.find(query, limit) ?? [], [search, query, limit]);
   const searching = query.trim().length > 0;
 
   function choose(tool: Tool) {
@@ -151,6 +163,7 @@ export function ToolSearch({
           "aria-controls": listId,
           "aria-activedescendant": searching && results.length ? `${listId}-${active}` : undefined,
           "aria-label": "Search tools",
+          onFocus: load,
           onKeyDown,
         }}
       />
@@ -162,7 +175,7 @@ export function ToolSearch({
               <ToolResultRow key={tool.slug} id={`${listId}-${i}`} tool={tool} active={i === active} onSelect={onNavigate} />
             ))}
           </div>
-        ) : (
+        ) : !search ? null : (
           <p className="mt-2 rounded-xl border border-dashed border-border bg-card px-4 py-3 text-sm text-muted-foreground">
             No tool matches “{query.trim()}”. Try a simpler word like <strong>compress</strong>, <strong>convert</strong> or{" "}
             <strong>PDF</strong> — or{" "}
@@ -176,12 +189,12 @@ export function ToolSearch({
         showExamples && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted-foreground">Try:</span>
-            {SEARCH_EXAMPLES.map((ex) => (
+            {EXAMPLES.map((ex) => (
               <button
                 key={ex}
                 type="button"
                 onClick={() => setQuery(ex)}
-                className="min-h-9 rounded-full border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+                className="min-h-10 rounded-full border border-border bg-card px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
               >
                 {ex}
               </button>

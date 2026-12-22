@@ -1,51 +1,51 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { animate, useInView } from "framer-motion";
 
 interface AnimatedCounterProps {
   value: number;
   prefix?: string;
   suffix?: string;
+  /** Seconds. */
   duration?: number;
-  decimals?: number;
   className?: string;
 }
 
-/** Counts up to `value` once it scrolls into view. */
-export function AnimatedCounter({
-  value,
-  prefix = "",
-  suffix = "",
-  duration = 2,
-  decimals,
-  className,
-}: AnimatedCounterProps) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, margin: "-40px" });
-  const [display, setDisplay] = useState(0);
+const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
-  const places = decimals ?? (Number.isInteger(value) ? 0 : 1);
+/** Counts up to `value` when it scrolls into view. The page itself holds the real number. */
+export function AnimatedCounter({ value, prefix = "", suffix = "", duration = 1.6, className }: AnimatedCounterProps) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [display, setDisplay] = useState(value);
 
   useEffect(() => {
-    if (!inView) return;
-    const controls = animate(0, value, {
-      duration,
-      ease: [0.22, 1, 0.36, 1],
-      onUpdate: (v) => setDisplay(v),
+    const el = ref.current;
+    if (!el || !("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
+    let frame = 0;
+    const seen = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      seen.disconnect();
+      const start = performance.now();
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - start) / (duration * 1000));
+        setDisplay(value * (1 - (1 - t) ** 4));
+        if (t < 1) frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
     });
-    return () => controls.stop();
-  }, [inView, value, duration]);
+    seen.observe(el);
+    return () => {
+      seen.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [value, duration]);
 
-  const formatted =
-    display >= 1000
-      ? new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(display)
-      : display.toFixed(places);
-
+  const text = display >= 1000 ? compact.format(display) : display.toFixed(Number.isInteger(value) ? 0 : 1);
   return (
     <span ref={ref} className={className}>
       {prefix}
-      {formatted}
+      {text}
       {suffix}
     </span>
   );

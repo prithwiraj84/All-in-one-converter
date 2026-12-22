@@ -1,8 +1,14 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Lock } from "lucide-react";
-import { SocialButtons } from "@/components/auth/social-buttons";
 import { setPendingDownload, type PendingDownload } from "@/lib/pending-download";
+
+// Loaded only when someone has a file to download: it brings the sign-in library.
+const SocialButtons = dynamic(() => import("@/components/auth/social-buttons").then((m) => m.SocialButtons), {
+  ssr: false,
+  loading: () => <div className="h-24 animate-pulse rounded-xl bg-muted/60" />,
+});
 
 /**
  * Shown when an anonymous user has a processed file ready. Tools are free to

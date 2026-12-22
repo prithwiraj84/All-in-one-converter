@@ -6,7 +6,8 @@ import { Github, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { createClient } from "@/lib/supabase/browser-client";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { GOOGLE_CLIENT_ID, loadGoogleIdentity, makeNonce, safeLocalPath } from "@/lib/google-identity";
 
 type OAuthProvider = "google" | "github";

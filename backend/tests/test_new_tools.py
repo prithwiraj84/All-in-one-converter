@@ -255,6 +255,11 @@ def test_audio_tools(tmp_path):
     mp3 = post("/api/audio/convert", [movie], {"target": "mp3"}).json()
     info = probe(fetch(mp3), tmp_path, ".mp3")
     assert info["audio"] and not info["video"]
+    # WhatsApp voice notes are .opus files.
+    voice = clip(tmp_path, "PTT-1.opus", video=False, seconds=2)
+    info = probe(fetch(post("/api/audio/convert", [voice], {"target": "mp3"}).json()), tmp_path, ".mp3")
+    assert abs(info["duration"] - 2) < 0.2
+    assert abs(probe(fetch(post("/api/audio/trim", [voice], {"end": "1"}).json()), tmp_path, ".opus")["duration"] - 1) < 0.1
     assert post("/api/audio/remove-noise", [a], {"strength": "strong"}).json()["output_filename"] == "a-clean.wav"
     assert probe(fetch(post("/api/audio/remove-noise", [movie]).json()), tmp_path, ".mp4")["video"]
     silent = clip(tmp_path, "s.mp4", sound=False)

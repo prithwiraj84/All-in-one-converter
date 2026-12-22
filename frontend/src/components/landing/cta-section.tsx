@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 
 export function CtaSection() {
   return (
-    <Container size="wide" className="py-16">
+    <Container size="wide" className="py-10 sm:py-16">
       <Reveal direction="scale">
-        <div className="relative overflow-hidden rounded-3xl bg-brand-gradient bg-[length:200%_200%] px-6 py-16 text-center text-white shadow-glow-lg animate-gradient-shift sm:px-12 sm:py-20">
+        <div className="relative overflow-hidden rounded-3xl bg-brand-gradient bg-[length:200%_200%] px-6 py-12 text-center text-white shadow-glow-lg animate-gradient-shift sm:px-12 sm:py-20">
           {/* Grid + glow overlays */}
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute inset-0 bg-grid opacity-[0.12]" />
@@ -25,7 +25,7 @@ export function CtaSection() {
             </span>
 
             {/* Headline */}
-            <h2 className="font-display text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl">
+            <h2 className="font-display text-3xl font-bold leading-[1.1] tracking-tight sm:text-5xl">
               Ready to transform your files?
             </h2>
 
@@ -42,7 +42,7 @@ export function CtaSection() {
                 size="xl"
                 className="w-full bg-white text-primary hover:bg-white/90 sm:w-auto"
               >
-                <Link href="/signup">
+                <Link href="/signup" prefetch={false}>
                   Start Free <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>

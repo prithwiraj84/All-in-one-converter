@@ -10,18 +10,18 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       {/* Form side */}
-      <div className="flex flex-col px-6 py-8 sm:px-12">
-        <div className="flex items-center justify-between">
+      <div className="flex min-w-0 flex-col px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-12 sm:py-8">
+        <div className="flex items-center justify-between gap-2">
           <Logo />
           <Link
             href="/"
-            className="inline-flex min-h-10 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" /> Back home
           </Link>
         </div>
-        <div className="flex flex-1 items-center justify-center py-12">
-          <div className="w-full max-w-sm">{children}</div>
+        <div className="flex flex-1 items-center justify-center py-6 sm:py-12">
+          <div className="w-full min-w-0 max-w-sm">{children}</div>
         </div>
       </div>
 

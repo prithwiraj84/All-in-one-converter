@@ -26,7 +26,7 @@ const MIME_INFO: Record<string, { label: string; exts: string[] }> = {
   "audio/mpeg": { label: "MP3", exts: [".mp3"] },
   "audio/wav": { label: "WAV", exts: [".wav"] },
   "audio/x-wav": { label: "WAV", exts: [".wav"] },
-  "audio/ogg": { label: "OGG", exts: [".ogg"] },
+  "audio/ogg": { label: "OGG", exts: [".ogg", ".opus"] },
   "audio/flac": { label: "FLAC", exts: [".flac"] },
   "audio/x-flac": { label: "FLAC", exts: [".flac"] },
   "audio/aac": { label: "AAC", exts: [".aac"] },

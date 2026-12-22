@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://all-in-one-converter.devprithwiraj.in";
 
 // The viewer files are copied to public/pdfjs/<version> by scripts/copy-pdfjs.mjs.
 const PDFJS_VERSION = JSON.parse(
@@ -39,6 +40,17 @@ const nextConfig = {
         source: "/pdfjs/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
+      // The same site also answers on Render's own address. It stays reachable as
+      // a fallback, but only the main domain should show up in search results.
+      ...(new URL(SITE_URL).hostname.endsWith(".onrender.com")
+        ? []
+        : [
+            {
+              source: "/(.*)",
+              has: [{ type: "host", value: ".*\\.onrender\\.com" }],
+              headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+            },
+          ]),
       {
         source: "/(.*)",
         headers: [

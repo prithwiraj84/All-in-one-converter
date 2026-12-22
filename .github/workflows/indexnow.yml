@@ -1,0 +1,37 @@
+name: Tell search engines about new pages
+
+# After a frontend change is live on Render, sends the changed addresses to
+# IndexNow (Bing, Yandex and others). Nothing secret is needed.
+# To send every page: Actions → this workflow → Run workflow.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+  workflow_dispatch: {}
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Send changed pages
+        if: github.event_name == 'push'
+        env:
+          WAIT_FOR_COMMIT: ${{ github.sha }}
+        run: node frontend/scripts/indexnow.mjs
+      - name: Send every page
+        if: github.event_name == 'workflow_dispatch'
+        run: node frontend/scripts/indexnow.mjs --all

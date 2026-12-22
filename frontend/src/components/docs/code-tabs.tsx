@@ -50,7 +50,7 @@ export function CodeTabs({ samples }: { samples: CodeSample }) {
         </div>
         <button
           onClick={copy}
-          className="mr-1 inline-flex min-h-9 items-center gap-1 rounded px-2.5 py-1 text-xs text-slate-400 hover:text-white"
+          className="mr-1 inline-flex min-h-10 items-center gap-1 rounded px-2.5 py-1 text-xs text-slate-400 hover:text-white"
         >
           {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
           {copied ? "Copied" : "Copy"}
@@ -74,11 +74,13 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
   return (
     <div className="group relative overflow-hidden rounded-xl border border-border bg-slate-950">
       {lang && (
-        <span className="absolute left-3 top-2 text-[10px] uppercase tracking-wider text-slate-500">{lang}</span>
+        <span className="absolute left-3 top-2 text-xs uppercase tracking-wider text-slate-400">{lang}</span>
       )}
       <button
+        type="button"
         onClick={copy}
-        className="absolute right-1.5 top-1.5 inline-flex min-h-9 items-center gap-1 rounded px-2.5 py-1 text-xs text-slate-400 opacity-0 transition-opacity hover:text-white group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        aria-label={copied ? "Copied" : "Copy code"}
+        className="absolute right-1.5 top-1.5 inline-flex min-h-10 items-center gap-1 rounded px-2.5 py-1 text-xs text-slate-400 opacity-0 transition-opacity hover:text-white group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
       >
         {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
       </button>

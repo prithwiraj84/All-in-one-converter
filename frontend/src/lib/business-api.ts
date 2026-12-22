@@ -1,18 +1,13 @@
 "use client";
 
 import { API_BASE, errorText } from "./api";
-import { createClient } from "@/lib/supabase/client";
+import { accessToken } from "@/lib/supabase/client";
 
 /** Business-plan APIs (REST API keys + Team workspaces). All calls authenticate
  * with the signed-in user's Supabase session token. */
 
 export async function sessionToken(): Promise<string | null> {
-  try {
-    const { data } = await createClient().auth.getSession();
-    return data.session?.access_token ?? null;
-  } catch {
-    return null;
-  }
+  return (await accessToken()) ?? null;
 }
 
 export async function authFetch(path: string, init?: RequestInit): Promise<Response> {

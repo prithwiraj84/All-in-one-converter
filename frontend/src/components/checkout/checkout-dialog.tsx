@@ -18,7 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/supabase/browser-client";
 import { forgetCoupon, normalizeCoupon, savedCoupon } from "@/lib/coupon-link";
 import {
   createOrder,

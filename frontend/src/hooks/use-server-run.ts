@@ -4,19 +4,10 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { runTool } from "@/lib/api";
 import { formatBytes } from "@/lib/utils";
-import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { accessToken } from "@/lib/supabase/client";
 import type { Tool } from "@/lib/tools-registry";
 import type { JobResult } from "@/lib/types";
 import { usePlan } from "./use-plan";
-
-export async function accessToken(): Promise<string | undefined> {
-  if (!isSupabaseConfigured()) return undefined;
-  try {
-    return (await createClient().auth.getSession()).data.session?.access_token;
-  } catch {
-    return undefined; // tools can be tried without an account
-  }
-}
 
 /** For workspaces: send files to the server under the same plan limits as the upload form. */
 export function useServerRun() {

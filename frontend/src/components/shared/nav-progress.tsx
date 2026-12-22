@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
 import { Loader } from "./loader";
 
 const MIN_VISIBLE_MS = 450; // keep the loader up long enough to actually see it
@@ -93,36 +92,18 @@ export function NavProgress() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
+  if (!active) return null;
   return (
-    <AnimatePresence>
-      {active && (
-        <>
-          {/* top gradient progress bar */}
-          <motion.div
-            key="nav-bar"
-            initial={{ scaleX: 0, opacity: 1 }}
-            animate={{ scaleX: 0.92 }}
-            exit={{ scaleX: 1, opacity: 0 }}
-            transition={{ scaleX: { duration: 2.4, ease: "easeOut" }, opacity: { duration: 0.25 } }}
-            style={{ transformOrigin: "0% 50%" }}
-            className="fixed inset-x-0 top-0 z-[120] h-1 bg-rainbow-gradient bg-[length:200%_100%] animate-rainbow-pan"
-          />
-          {/* branded loader pill */}
-          <motion.div
-            key="nav-pill"
-            initial={{ opacity: 0, y: -12, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, scale: 0.9 }}
-            transition={{ type: "spring", stiffness: 320, damping: 22 }}
-            className="fixed left-1/2 top-4 z-[120] -translate-x-1/2"
-          >
-            <div className="glass flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-4 shadow-card-hover">
-              <Loader size={26} />
-              <span className="text-sm font-semibold text-foreground">Loading…</span>
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+    <div role="status" className="animate-in fade-in-0">
+      {/* top gradient progress bar */}
+      <div className="fixed inset-x-0 top-0 z-[120] h-1 origin-left animate-nav-load bg-rainbow-gradient bg-[length:200%_100%]" />
+      {/* branded loader pill */}
+      <div className="fixed left-1/2 top-[calc(1rem+env(safe-area-inset-top))] z-[120] -translate-x-1/2">
+        <div className="glass flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-4 shadow-card-hover">
+          <Loader size={26} />
+          <span className="text-sm font-semibold text-foreground">Loading…</span>
+        </div>
+      </div>
+    </div>
   );
 }

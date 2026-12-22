@@ -18,7 +18,7 @@ const iconMap: Record<string, LucideIcon> = {
 export async function SecuritySection() {
   const plans = await getPlanCatalog();
   return (
-    <section id="security" className="relative overflow-hidden py-16 sm:py-24">
+    <section id="security" className="relative overflow-hidden py-14 sm:py-24">
       {/* Backdrop: faint grid + gradient glow */}
       <div className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute inset-0 bg-grid opacity-40" />
@@ -43,9 +43,9 @@ export async function SecuritySection() {
 
             <Reveal delay={0.1}>
               <p className="max-w-xl text-base leading-relaxed text-muted-foreground">
-                We process millions of files without ever holding on to a single one longer than
-                needed. No tracking, no data mining, no surprises — just fast, secure tools you can
-                trust with your most sensitive documents.
+                Many tools work right in your browser, so those files never leave your device. When a
+                tool needs our server, your file travels over an encrypted connection and is deleted
+                automatically afterwards.
               </p>
             </Reveal>
 

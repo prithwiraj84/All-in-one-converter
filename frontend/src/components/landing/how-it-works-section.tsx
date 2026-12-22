@@ -12,7 +12,7 @@ const iconMap: Record<string, LucideIcon> = {
 
 export function HowItWorksSection() {
   return (
-    <section id="how-it-works" className="relative overflow-hidden py-20 sm:py-24">
+    <section id="how-it-works" className="relative overflow-hidden py-14 sm:py-24">
       {/* Background accents */}
       <div className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute inset-0 bg-grid opacity-50" />
@@ -31,24 +31,19 @@ export function HowItWorksSection() {
           description="No installs, no friction. From upload to download in seconds — your files are handled fast, securely and then deleted."
         />
 
-        <div className="relative mt-16">
+        <div className="relative mt-10 sm:mt-16">
           {/* Connecting line — horizontal on md+, vertical on mobile */}
           <div
             aria-hidden
             className="absolute left-8 top-12 bottom-12 w-px bg-gradient-to-b from-primary via-secondary to-accent opacity-30 md:left-[12.5%] md:right-[12.5%] md:top-12 md:bottom-auto md:h-px md:w-auto md:bg-gradient-to-r"
           />
 
-          <ol className="relative grid gap-12 md:grid-cols-3 md:gap-8">
+          <ol className="relative grid gap-6 md:grid-cols-3 md:gap-8">
             {HOW_IT_WORKS.map((item, index) => {
               const Icon = iconMap[item.icon] ?? UploadCloud;
               return (
-                <Reveal
-                  key={item.step}
-                  direction="up"
-                  delay={index * 0.15}
-                  className="relative"
-                >
-                  <li className="flex items-start gap-5 md:flex-col md:items-center md:text-center">
+                <li key={item.step} className="relative">
+                  <Reveal delay={index * 0.15} className="flex items-start gap-5 md:flex-col md:items-center md:text-center">
                     {/* Numbered gradient circle */}
                     <div className="relative shrink-0">
                       <span className="grid h-16 w-16 place-items-center rounded-2xl bg-brand-gradient bg-[length:200%_200%] text-xl font-bold text-white shadow-glow animate-gradient-shift">
@@ -68,8 +63,8 @@ export function HowItWorksSection() {
                         {item.description}
                       </p>
                     </div>
-                  </li>
-                </Reveal>
+                  </Reveal>
+                </li>
               );
             })}
           </ol>

@@ -1,3 +1,4 @@
+import { CATEGORIES, getCategory, type CategoryInfo } from "./categories";
 import {
   Combine,
   Scissors,
@@ -34,8 +35,6 @@ import {
   Languages,
   QrCode,
   Barcode,
-  IdCard,
-  Calculator,
   type LucideIcon,
 } from "lucide-react";
 import { MORE_TOOLS, OCR_LANGUAGES } from "./tools-more";
@@ -137,129 +136,6 @@ export interface Tool {
   faqs?: { question: string; answer: string }[];
 }
 
-export interface CategoryInfo {
-  key: ToolCategory;
-  label: string;
-  /** Plain-language name for chips and menus (e.g. "Image to Text" for OCR). */
-  short: string;
-  description: string;
-  icon: LucideIcon;
-  /** Tailwind gradient classes for category accents. */
-  gradient: string;
-  accent: string;
-}
-
-export const CATEGORIES: CategoryInfo[] = [
-  {
-    key: "pdf",
-    label: "PDF Tools",
-    short: "PDF",
-    description: "Edit, sign, merge, split, compress and protect PDF documents.",
-    icon: FileText,
-    gradient: "from-blue-500 to-indigo-600",
-    accent: "text-blue-600",
-  },
-  {
-    key: "document",
-    label: "Document Tools",
-    short: "Word & Office",
-    description: "Convert between PDF, Word, Excel and PowerPoint.",
-    icon: FileType2,
-    gradient: "from-violet-500 to-purple-600",
-    accent: "text-violet-600",
-  },
-  {
-    key: "image",
-    label: "Image Tools",
-    short: "Images",
-    description: "Convert, crop, resize and compress images, and make passport photos.",
-    icon: ImageIcon,
-    gradient: "from-cyan-500 to-sky-600",
-    accent: "text-cyan-600",
-  },
-  {
-    key: "ocr",
-    label: "OCR Tools",
-    short: "Image to Text",
-    description: "Extract editable text from images and scanned PDFs.",
-    icon: ScanText,
-    gradient: "from-emerald-500 to-teal-600",
-    accent: "text-emerald-600",
-  },
-  {
-    key: "archive",
-    label: "Archive Tools",
-    short: "ZIP & Archive",
-    description: "Extract and convert ZIP, TAR and other archives.",
-    icon: FolderArchive,
-    gradient: "from-amber-500 to-orange-600",
-    accent: "text-amber-600",
-  },
-  {
-    key: "audio",
-    label: "Audio Tools",
-    short: "Audio",
-    description: "Convert, trim, join and clean up audio.",
-    icon: AudioLines,
-    gradient: "from-pink-500 to-rose-600",
-    accent: "text-pink-600",
-  },
-  {
-    key: "video",
-    label: "Video Tools",
-    short: "Video",
-    description: "Convert, compress, trim and join video, and add subtitles.",
-    icon: Film,
-    gradient: "from-red-500 to-orange-600",
-    accent: "text-red-600",
-  },
-  {
-    key: "font",
-    label: "Font Tools",
-    short: "Fonts",
-    description: "Convert fonts between TTF, OTF, WOFF and WOFF2.",
-    icon: Type,
-    gradient: "from-slate-500 to-slate-700",
-    accent: "text-slate-600",
-  },
-  {
-    key: "ai",
-    label: "AI Tools",
-    short: "AI Tools",
-    description: "Ask questions about documents, make notes and quizzes, translate and more.",
-    icon: Sparkles,
-    gradient: "from-fuchsia-500 to-purple-600",
-    accent: "text-fuchsia-600",
-  },
-  {
-    key: "generator",
-    label: "Generator Tools",
-    short: "QR & Barcode",
-    description: "Create QR codes and barcodes for links, Wi-Fi, payments, products and more.",
-    icon: QrCode,
-    gradient: "from-indigo-500 to-blue-600",
-    accent: "text-indigo-600",
-  },
-  {
-    key: "india",
-    label: "India Tools",
-    short: "India Tools",
-    description: "Exam photos and signatures, ID cards on A4, GST invoices, rent receipts and resumes.",
-    icon: IdCard,
-    gradient: "from-orange-500 to-green-600",
-    accent: "text-orange-600",
-  },
-  {
-    key: "utility",
-    label: "Quick Utilities",
-    short: "Utilities",
-    description: "Count words, make passwords, and convert units, CSV, JSON and Excel.",
-    icon: Calculator,
-    gradient: "from-teal-500 to-emerald-600",
-    accent: "text-teal-600",
-  },
-];
-
 const PDF = ["application/pdf"];
 const IMG = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/tiff"];
 const AV = [
@@ -280,7 +156,7 @@ export const TOOLS: Tool[] = [
     category: "pdf",
     description: "Combine multiple PDFs into a single document in the order you choose.",
     longDescription:
-      "Merge PDF lets you combine any number of PDF files into one organized document. Drag to reorder pages, then download a single, clean PDF in seconds — no watermarks, no signup required.",
+      "Merge PDF combines several PDF files into one document. Drag the files into order and download a single, clean PDF with no watermark.",
     icon: Combine,
     accept: PDF,
     multiple: true,
@@ -441,7 +317,7 @@ export const TOOLS: Tool[] = [
     seo: {
       title: "Unlock PDF — Remove PDF Password Online Free",
       description:
-        "Remove password protection from your PDF online for free. Unlock PDFs you own quickly and securely.",
+        "Remove the password from a PDF online for free. Type the current password and download a copy that opens without it.",
       keywords: ["unlock pdf", "remove pdf password", "decrypt pdf"],
     },
   },
@@ -602,7 +478,7 @@ export const TOOLS: Tool[] = [
     category: "document",
     description: "Convert PowerPoint presentations into shareable PDF slides.",
     longDescription:
-      "PowerPoint to PDF converts .ppt and .pptx slide decks into PDFs that preserve every slide, animation frame and image for easy distribution.",
+      "PowerPoint to PDF converts .ppt and .pptx slide decks into PDFs with one page per slide, so anyone can open them without PowerPoint.",
     icon: Presentation,
     accept: [
       "application/vnd.ms-powerpoint",
@@ -1081,7 +957,7 @@ export const TOOLS: Tool[] = [
     seo: {
       title: "AI Background Remover — Remove Image Background Online Free",
       description:
-        "Remove the background from photos automatically with AI. Get a transparent PNG in seconds — free, no signup, no watermark.",
+        "Remove the background from photos automatically with AI. Get a transparent PNG or a plain white background, free and with no watermark.",
       keywords: [
         "background remover",
         "remove background",
@@ -1150,7 +1026,7 @@ export const TOOLS: Tool[] = [
       { type: "toggle", name: "enhance", label: "Enhance & denoise", default: true },
     ],
     seo: {
-      title: "AI Photo Restorer & Colorizer — Restore Old Photos Online Free",
+      title: "AI Photo Restorer — Fix & Color Old Photos Online Free",
       description:
         "Restore old, damaged or black-and-white photos with AI. Remove noise, sharpen detail and add natural colour online for free.",
       keywords: [
@@ -1262,7 +1138,7 @@ export const TOOLS: Tool[] = [
       },
     ],
     seo: {
-      title: "PDF to Audio — Convert PDF & Text to Speech (MP3) Online Free",
+      title: "PDF to Audio — Listen to a PDF as MP3 Online Free",
       description:
         "Convert PDF, Word and text documents to natural-sounding MP3 audio with AI voices. Free text-to-speech and audiobook maker online.",
       keywords: [
@@ -1366,7 +1242,7 @@ export const TOOLS: Tool[] = [
       { type: "toggle", name: "translate", label: "Translate to English", default: false },
     ],
     seo: {
-      title: "AI Subtitle Generator — Create SRT & VTT Subtitles Online Free",
+      title: "AI Subtitle Generator — Make SRT & VTT Files Free",
       description:
         "Generate accurate, perfectly timed subtitles (SRT/VTT) from video or audio with AI. Auto language detection and translation. Free online.",
       keywords: [
@@ -1483,7 +1359,7 @@ export const TOOLS: Tool[] = [
     seo: {
       title: "QR Code Generator — Free Custom QR Codes with Logo",
       description:
-        "Create free custom QR codes for URLs, Wi-Fi, UPI, WhatsApp, vCards and events. Add your logo, colors and gradients. Download PNG or SVG, or batch-generate as ZIP.",
+        "Create free QR codes for links, Wi-Fi, UPI, WhatsApp, contacts and events. Add your logo and colors. Download PNG or SVG, or make many at once as a ZIP.",
       keywords: [
         "qr code generator",
         "free qr code generator",
@@ -1669,7 +1545,7 @@ export const TOOLS: Tool[] = [
     options: [{ type: "select", name: "target", label: "Output format", default: "png", hidden: true, options: [{ label: "PNG", value: "png" }] }],
     seo: {
       title: "GIF to PNG — Convert GIF to PNG Online Free",
-      description: "Convert GIF images to PNG online for free. Lossless quality. Fast, secure batch conversion.",
+      description: "Convert GIF images to PNG online for free. Get a sharp still picture with no quality loss, many files at once, no watermark.",
       keywords: ["gif to png", "convert gif to png", "gif converter"],
     },
   },
@@ -1689,7 +1565,7 @@ export const TOOLS: Tool[] = [
     options: [{ type: "select", name: "target", label: "Output format", default: "png", hidden: true, options: [{ label: "PNG", value: "png" }] }],
     seo: {
       title: "BMP to PNG — Convert BMP to PNG Online Free",
-      description: "Convert BMP bitmaps to PNG online for free. Much smaller files, same quality. Fast and secure.",
+      description: "Convert BMP pictures to PNG online for free. The same quality in a much smaller file, many at once, with no watermark.",
       keywords: ["bmp to png", "convert bmp to png", "bitmap to png"],
     },
   },
@@ -1709,7 +1585,7 @@ export const TOOLS: Tool[] = [
     options: [{ type: "select", name: "target", label: "Output format", default: "png", hidden: true, options: [{ label: "PNG", value: "png" }] }],
     seo: {
       title: "TIFF to PNG — Convert TIFF to PNG Online Free",
-      description: "Convert TIFF images to PNG online for free. Web-friendly and lossless. Fast, secure conversion.",
+      description: "Convert TIFF scans and photos to PNG online for free. No quality loss, and the result opens in any browser or app.",
       keywords: ["tiff to png", "tif to png", "convert tiff to png"],
     },
   },
@@ -1731,7 +1607,7 @@ export const TOOLS: Tool[] = [
     options: [{ type: "select", name: "target", label: "Output format", default: "mp3", hidden: true, options: [{ label: "MP3", value: "mp3" }] }],
     seo: {
       title: "WAV to MP3 — Convert WAV to MP3 Online Free",
-      description: "Convert WAV to MP3 online for free. Much smaller files, high quality. Fast and secure.",
+      description: "Convert WAV recordings to MP3 online for free. High quality in a much smaller file that plays on any phone, car or computer.",
       keywords: ["wav to mp3", "convert wav to mp3", "audio converter"],
     },
   },
@@ -1751,7 +1627,7 @@ export const TOOLS: Tool[] = [
     options: [{ type: "select", name: "target", label: "Output format", default: "wav", hidden: true, options: [{ label: "WAV", value: "wav" }] }],
     seo: {
       title: "MP3 to WAV — Convert MP3 to WAV Online Free",
-      description: "Convert MP3 to WAV online for free. Uncompressed audio for editing. Fast and secure.",
+      description: "Convert MP3 to WAV online for free. Get uncompressed audio for editing programs and machines that accept only WAV files.",
       keywords: ["mp3 to wav", "convert mp3 to wav", "audio converter"],
     },
   },
@@ -1771,7 +1647,7 @@ export const TOOLS: Tool[] = [
     options: [{ type: "select", name: "target", label: "Output format", default: "mp3", hidden: true, options: [{ label: "MP3", value: "mp3" }] }],
     seo: {
       title: "M4A to MP3 — Convert M4A to MP3 Online Free",
-      description: "Convert M4A to MP3 online for free. Universal playback on any device. Fast and secure.",
+      description: "Convert M4A files and iPhone voice memos to MP3 online for free. High quality, no watermark, and plays on any device.",
       keywords: ["m4a to mp3", "convert m4a to mp3", "aac to mp3"],
     },
   },
@@ -1791,7 +1667,7 @@ export const TOOLS: Tool[] = [
     options: [{ type: "select", name: "target", label: "Output format", default: "mp3", hidden: true, options: [{ label: "MP3", value: "mp3" }] }],
     seo: {
       title: "FLAC to MP3 — Convert FLAC to MP3 Online Free",
-      description: "Convert FLAC to MP3 online for free. Much smaller files, great quality. Fast and secure.",
+      description: "Convert FLAC music to MP3 online for free. High quality in a much smaller file that plays on phones, cars and older players.",
       keywords: ["flac to mp3", "convert flac to mp3", "audio converter"],
     },
   },
@@ -1811,7 +1687,7 @@ export const TOOLS: Tool[] = [
     options: [{ type: "select", name: "target", label: "Output format", default: "mp3", hidden: true, options: [{ label: "MP3", value: "mp3" }] }],
     seo: {
       title: "OGG to MP3 — Convert OGG to MP3 Online Free",
-      description: "Convert OGG to MP3 online for free. Universal playback. Fast and secure.",
+      description: "Convert OGG audio and WhatsApp voice notes to MP3 online for free. High quality, and plays on any phone, car or computer.",
       keywords: ["ogg to mp3", "convert ogg to mp3", "audio converter"],
     },
   },
@@ -1833,7 +1709,7 @@ export const TOOLS: Tool[] = [
     options: [{ type: "select", name: "target", label: "Output format", default: "mp4", hidden: true, options: [{ label: "MP4", value: "mp4" }] }],
     seo: {
       title: "MOV to MP4 — Convert MOV to MP4 Online Free",
-      description: "Convert MOV to MP4 online for free. Universal compatibility for web and social. Fast and secure.",
+      description: "Convert iPhone MOV videos to MP4 online for free. The result plays on Windows, Android, TVs and every social app.",
       keywords: ["mov to mp4", "convert mov to mp4", "quicktime to mp4"],
     },
   },
@@ -1853,7 +1729,7 @@ export const TOOLS: Tool[] = [
     options: [{ type: "select", name: "target", label: "Output format", default: "mp4", hidden: true, options: [{ label: "MP4", value: "mp4" }] }],
     seo: {
       title: "MKV to MP4 — Convert MKV to MP4 Online Free",
-      description: "Convert MKV to MP4 online for free. Plays everywhere. Fast and secure.",
+      description: "Convert MKV videos to MP4 online for free, with no watermark. The result plays on phones, TVs, browsers and video editors.",
       keywords: ["mkv to mp4", "convert mkv to mp4", "matroska to mp4"],
     },
   },
@@ -1873,7 +1749,7 @@ export const TOOLS: Tool[] = [
     options: [{ type: "select", name: "target", label: "Output format", default: "mp4", hidden: true, options: [{ label: "MP4", value: "mp4" }] }],
     seo: {
       title: "AVI to MP4 — Convert AVI to MP4 Online Free",
-      description: "Convert AVI to MP4 online for free. Smaller, modern, universal. Fast and secure.",
+      description: "Convert old AVI videos to MP4 online for free. Usually a smaller file, no watermark, and it plays on any phone or TV.",
       keywords: ["avi to mp4", "convert avi to mp4", "video converter"],
     },
   },
@@ -1893,7 +1769,7 @@ export const TOOLS: Tool[] = [
     options: [{ type: "select", name: "target", label: "Output format", default: "mp4", hidden: true, options: [{ label: "MP4", value: "mp4" }] }],
     seo: {
       title: "WebM to MP4 — Convert WebM to MP4 Online Free",
-      description: "Convert WebM to MP4 online for free. Universal compatibility. Fast and secure.",
+      description: "Convert WebM screen recordings and web videos to MP4 online for free. Works with WhatsApp, TVs and video editors.",
       keywords: ["webm to mp4", "convert webm to mp4", "video converter"],
     },
   },
@@ -1935,7 +1811,7 @@ export const TOOLS: Tool[] = [
     options: [{ type: "select", name: "target", label: "Output format", default: "tar", hidden: true, options: [{ label: "TAR", value: "tar" }] }],
     seo: {
       title: "ZIP to TAR — Convert ZIP to TAR Online Free",
-      description: "Convert ZIP archives to TAR online for free. Keeps structure intact. Fast and secure.",
+      description: "Convert a ZIP archive to TAR online for free. Folders and file names stay the same, ready for Linux and Unix systems.",
       keywords: ["zip to tar", "convert zip to tar", "archive converter"],
     },
   },
@@ -1958,10 +1834,9 @@ export function toolsByCategory(category: ToolCategory): Tool[] {
   return TOOLS.filter((t) => t.category === category);
 }
 
-export function getCategory(key: ToolCategory): CategoryInfo {
-  return CATEGORIES.find((c) => c.key === key)!;
-}
 
 export const FEATURED_TOOLS = TOOLS.filter((t) => t.featured);
 export const POPULAR_TOOLS = TOOLS.filter((t) => t.popular);
 export const ALL_TOOL_SLUGS = TOOLS.map((t) => t.slug);
+
+export { CATEGORIES, getCategory, type CategoryInfo };
