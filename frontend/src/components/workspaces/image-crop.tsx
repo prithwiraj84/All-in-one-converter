@@ -66,7 +66,7 @@ export function CropImage({ slug }: { slug: string }) {
           <FileStart slug={slug} title="Crop Image" accept={PHOTO_TYPES} onFiles={(f) => void state.load(f[0])} note="Your photo is opened in your browser. It is not uploaded." />
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="grid place-items-center rounded-xl bg-surface p-3">
             <CropFrame box={box} onChange={setBox} ratio={ratio} picture={picture} round={shape === "circle"}>
               {/* eslint-disable-next-line @next/next/no-img-element */}

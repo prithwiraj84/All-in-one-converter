@@ -121,7 +121,7 @@ function Resizer({ slug, kind }: { slug: string; kind: "photo" | "signature" }) 
   const missing = EXAMS.filter((e) => e.livePhoto);
   return (
     <WorkspaceCard slug={slug} icon={signature ? PenTool : GraduationCap} title={title} description={photo?.name ?? "The right pixels and file size for your form"} actions={photo && <StartOver onClick={state.close} label="Different photo" />}>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
           {!photo ? (
             <>

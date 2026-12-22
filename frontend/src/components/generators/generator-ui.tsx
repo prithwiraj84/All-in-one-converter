@@ -72,7 +72,7 @@ export function GeneratorShell({
           <p className="text-xs text-muted-foreground">{description}</p>
         </div>
       </div>
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr]">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr]">
         <div className="min-w-0 space-y-5 border-b border-border p-4 sm:p-6 lg:col-start-1 lg:row-start-1 lg:border-b-0 lg:border-r lg:pb-3">
           {content}
         </div>
@@ -107,7 +107,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={cn("inline-flex rounded-lg border border-border bg-surface p-1", className)} role="radiogroup">
+    <div className={cn("inline-flex flex-wrap rounded-lg border border-border bg-surface p-1", className)} role="radiogroup">
       {options.map(({ value: v, label, icon: Icon }) => (
         <button
           key={v}

@@ -87,7 +87,7 @@ export function PassportPhoto({ slug }: { slug: string }) {
           <FileStart slug={slug} title="Passport Photo Maker" accept={PHOTO_TYPES} onFiles={(f) => void state.load(f[0])} note="Stand facing a window, in front of a plain wall, and have someone take the photo from about 1.5 metres away." />
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-4">
             <div className="grid place-items-center rounded-xl bg-surface p-3">
               <CropFrame box={box} onChange={setBox} ratio={ratio} picture={picture} guide={<FaceGuide head={head} ratio={ratio} />}>

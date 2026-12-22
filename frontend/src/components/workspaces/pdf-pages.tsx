@@ -15,13 +15,15 @@ import { ToggleField } from "@/components/generators/generator-ui";
 import { Busy, FileStart, friendly, PdfPage, PdfStart, readPdf, SaveButton, StartOver, usePdfFile, WorkspaceCard, type OpenPdf } from "./workspace-ui";
 
 const THUMB = 132;
+/** Two columns on a small phone leave less room than a sideways page needs. */
+const CELL = "grid h-36 w-36 scale-75 place-items-center min-[360px]:scale-90 sm:scale-100";
 
 /** Fits a page thumbnail in a square cell, whatever its shape. */
 function Thumb({ pdf, page, rotate = 0 }: { pdf: OpenPdf; page: number; rotate?: number }) {
   const size = pdf.sizes[page];
   const width = size.w > size.h ? THUMB : (THUMB * size.w) / size.h;
   return (
-    <span className="grid h-36 w-36 place-items-center">
+    <span className={CELL}>
       <PdfPage doc={pdf.doc} index={page} size={size} width={width} rotate={rotate} className="shadow transition-transform" />
     </span>
   );
@@ -160,7 +162,7 @@ export function OrganizePdf({ slug }: { slug: string }) {
                 className={cn("flex cursor-grab flex-col items-center gap-2 rounded-xl border border-border bg-surface p-2 active:cursor-grabbing", dragged === p.id && "opacity-40")}
               >
                 {p.source < 0 ? (
-                  <span className="grid h-36 w-36 place-items-center"><span className="grid h-32 w-24 place-items-center bg-white text-xs text-slate-400 shadow">Blank</span></span>
+                  <span className={CELL}><span className="grid h-32 w-24 place-items-center bg-white text-xs text-slate-400 shadow">Blank</span></span>
                 ) : (
                   <Thumb pdf={sources[p.source]} page={p.page} rotate={p.rotate} />
                 )}

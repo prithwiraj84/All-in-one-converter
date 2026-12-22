@@ -41,10 +41,27 @@ export interface MePlan {
   features?: { referrals: boolean; students: boolean; auto_renew: boolean };
 }
 
-export async function getMyPlan(): Promise<MePlan> {
-  const res = await authFetch("/api/me/plan");
-  if (!res.ok) throw new Error(await detail(res, "Couldn't load your plan."));
-  return res.json();
+let planRequest: Promise<MePlan> | null = null;
+
+/** Several parts of a page ask for this at once, so they share one request. It
+ *  gives up after 8 seconds (the server may be waking up) and callers fall back. */
+export function getMyPlan(): Promise<MePlan> {
+  planRequest ??= fetchMyPlan().finally(() => {
+    planRequest = null;
+  });
+  return planRequest;
+}
+
+async function fetchMyPlan(): Promise<MePlan> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 8_000);
+  try {
+    const res = await authFetch("/api/me/plan", { signal: stop.signal });
+    if (!res.ok) throw new Error(await detail(res, "Couldn't load your plan."));
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /* ── REST API keys ──────────────────────────────────────────────── */

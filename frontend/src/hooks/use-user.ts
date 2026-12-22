@@ -41,6 +41,18 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l);
 };
 
+/** The signed-in user (or null), once that's known. For code outside components. */
+export function currentUser(): Promise<User | null> {
+  start();
+  if (!state.loading) return Promise.resolve(state.user);
+  return new Promise((resolve) => {
+    const stop = subscribe(() => {
+      stop();
+      resolve(state.user);
+    });
+  });
+}
+
 /** The signed-in user (or null) and a loading flag, shared by every component. */
 export function useUser(): State {
   const current = useSyncExternalStore(subscribe, () => state, () => LOADING);

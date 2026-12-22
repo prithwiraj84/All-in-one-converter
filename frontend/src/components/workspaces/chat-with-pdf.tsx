@@ -31,10 +31,17 @@ export function ChatWithPdf({ slug }: { slug: string }) {
   const [error, setError] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const current = useRef<string | null>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const docId = doc?.id;
 
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" });
   }, [turns, asking]);
+
+  // On a phone the page heading fills half the screen, so bring the chat up.
+  useEffect(() => {
+    if (docId && window.matchMedia("(max-width: 639px)").matches) card.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [docId]);
 
   async function open(files: File[]) {
     const result = await run(tool, files.slice(0, 1));
@@ -88,14 +95,14 @@ export function ChatWithPdf({ slug }: { slug: string }) {
   }
 
   return (
-    <WorkspaceCard slug={slug} icon={MessageSquareText} title="Chat with PDF" description={doc ? `${doc.name}${doc.pages > 1 ? `, ${doc.pages} pages` : ""}` : "Answers with page numbers"} actions={doc && <StartOver onClick={close} label="Different document" />}>
+    <WorkspaceCard cardRef={card} slug={slug} icon={MessageSquareText} title="Chat with PDF" description={doc ? `${doc.name}${doc.pages > 1 ? `, ${doc.pages} pages` : ""}` : "Answers with page numbers"} actions={doc && <StartOver onClick={close} label="Different document" />}>
       {opening ? (
         <Busy>Reading your document. This can take up to a minute…</Busy>
       ) : !doc ? (
         <FileStart slug={slug} title="Chat with PDF" accept={tool.accept} onFiles={(f) => void open(f)} note="Your document is sent to our server, and its text goes to our AI provider to answer your questions. Please don't use it for secrets." />
       ) : (
         <div className="mx-auto max-w-3xl space-y-4">
-          <div ref={list} className="max-h-[60vh] min-h-64 space-y-4 overflow-y-auto rounded-xl bg-surface p-4" role="log" aria-live="polite" aria-label="Conversation">
+          <div ref={list} className="max-h-[50svh] min-h-32 space-y-4 overflow-y-auto overscroll-contain rounded-xl bg-surface p-3 sm:max-h-[60vh] sm:min-h-64 sm:p-4" role="log" aria-live="polite" aria-label="Conversation">
             {turns.map((t, i) => (
               <div key={i} className={cn("group flex", t.role === "user" && "justify-end")}>
                 <div className={cn("max-w-[88%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-sm leading-relaxed", t.role === "user" ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md border border-border bg-card")}>

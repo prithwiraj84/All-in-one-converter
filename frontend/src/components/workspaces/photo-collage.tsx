@@ -155,7 +155,7 @@ export function PhotoCollage({ slug }: { slug: string }) {
       {!pics.length ? (
         <FileStart slug={slug} title="Photo Collage Maker" accept={PHOTO_TYPES} multiple onFiles={(f) => void add(f)} note="Your photos are opened in your browser. They are not uploaded." />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-3">
             <div className="grid place-items-center rounded-xl bg-surface p-3">
               <canvas ref={view} aria-label="Your collage" onPointerDown={down} onPointerMove={move} onPointerUp={() => (drag.current = null)} onPointerCancel={() => (drag.current = null)} className="max-h-[75vh] max-w-full cursor-move touch-none shadow-md" />
@@ -163,7 +163,7 @@ export function PhotoCollage({ slug }: { slug: string }) {
             <p className="text-xs text-muted-foreground">Drag inside a photo to choose which part shows. Click a photo to zoom, move or remove it.</p>
           </div>
           <div className="space-y-5">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline" size="sm" className={cn(pics.length >= MAX && "pointer-events-none opacity-50")}>
                 <label className="cursor-pointer"><ImagePlus /> Add photos<input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ""; }} /></label>
               </Button>

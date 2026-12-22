@@ -13,6 +13,7 @@ import { useUser } from "./use-user";
  */
 export function useSubscription() {
   const { user, loading } = useUser();
+  const userId = user?.id; // the user object changes on every session refresh
   const [plan, setPlan] = useState<string>("free");
   const [proUntil, setProUntil] = useState<string | null>(null);
   const [owner, setOwner] = useState(false);
@@ -22,7 +23,7 @@ export function useSubscription() {
 
   useEffect(() => {
     if (loading) return;
-    if (!user || !isSupabaseConfigured()) {
+    if (!userId || !isSupabaseConfigured()) {
       setReady(true);
       return;
     }
@@ -43,7 +44,7 @@ export function useSubscription() {
           const { data } = await (await getClient())
             .from("profiles")
             .select("plan, pro_until")
-            .eq("id", user.id)
+            .eq("id", userId)
             .maybeSingle();
           if (cancelled) return;
           setPlan((data?.plan as string | undefined) ?? "free");
@@ -56,7 +57,7 @@ export function useSubscription() {
     return () => {
       cancelled = true;
     };
-  }, [user, loading]);
+  }, [userId, loading]);
 
   return { plan, proUntil, owner, admin, features, ready, loggedIn: Boolean(user) };
 }

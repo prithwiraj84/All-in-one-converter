@@ -19,7 +19,7 @@ import type { Tool } from "@/lib/tools-registry";
 import { isClientTool } from "@/lib/client-tools";
 import { useToolRunner } from "@/hooks/use-tool-runner";
 import { useUser } from "@/hooks/use-user";
-import { usePlan } from "@/hooks/use-plan";
+import { bumpTasks, planProblem, usePlan } from "@/hooks/use-plan";
 import { accessToken, isSupabaseConfigured } from "@/lib/supabase/client";
 import { downloadUrl, triggerDownload } from "@/lib/api";
 import {
@@ -70,7 +70,8 @@ export function ToolWorkspace({ tool, icon }: { tool: WorkspaceTool; icon: React
   const [options, setOptions] = useState<OptionValues>(() => defaultOptionValues(tool.options));
   const { state, run, cancel, reset } = useToolRunner(tool);
   const { user, loading: authLoading } = useUser();
-  const { limits, tasksToday, storageUsed, loggedIn, ready: planReady, bumpTasks } = usePlan();
+  const { limits, ready: planReady } = usePlan();
+  const [checking, setChecking] = useState(false);
 
   // Per-file upload cap follows the user's plan (Free 10 MB · Pro 1 GB).
   const maxMb = Math.round(limits.maxFileBytes / (1024 * 1024));
@@ -91,7 +92,7 @@ export function ToolWorkspace({ tool, icon }: { tool: WorkspaceTool; icon: React
 
   // A file dropped anywhere on this page goes into this tool.
   const busyRef = useRef(false);
-  busyRef.current = state.stage === "uploading" || state.stage === "processing";
+  busyRef.current = checking || state.stage === "uploading" || state.stage === "processing";
   useEffect(() => {
     if (tool.workspace) return;
     setDropTarget({
@@ -176,44 +177,14 @@ export function ToolWorkspace({ tool, icon }: { tool: WorkspaceTool; icon: React
   }, [options, tool.options]);
 
   async function handleRun() {
-    // In-browser tools don't touch the server, so they skip plan/quota checks
-    // entirely (instant + unlimited, even when signed out). Server-bound tools
-    // still enforce limits up front for fast feedback.
+    // In-browser tools don't touch the server, so they skip the plan's limits
+    // (instant and unlimited, even when signed out).
     if (!clientTool) {
-      // Wait for a signed-in user's plan/usage to load before enforcing limits,
-      // otherwise stale defaults (Free, 0 tasks) could let a quota be bypassed.
-      if (loggedIn && !planReady) {
-        toast.message("One moment — loading your plan…");
-        return;
-      }
-
-      // ── Quota: per-file size (by plan) ──────────────────────────────
-      const oversize = files.find((f) => f.size > limits.maxFileBytes);
-      if (oversize) {
-        toast.error(
-          `"${oversize.name}" is ${formatBytes(oversize.size)} — over the ${formatBytes(
-            limits.maxFileBytes,
-          )} per-file limit on the ${limits.label} plan.`,
-        );
-        return;
-      }
-
-      // ── Quota: daily task limit (tracked for signed-in users) ───────
-      if (loggedIn && Number.isFinite(limits.dailyTasks) && tasksToday >= limits.dailyTasks) {
-        toast.error(
-          `You've used all ${limits.dailyTasks} of today's tasks on the ${limits.label} plan. Upgrade your plan for more.`,
-        );
-        return;
-      }
-
-      // ── Quota: storage cap (approximate — measured on input size) ───
-      const incoming = files.reduce((s, f) => s + f.size, 0);
-      if (loggedIn && storageUsed + incoming > limits.storageBytes) {
-        toast.error(
-          `This would exceed your ${formatBytes(limits.storageBytes)} storage on the ${limits.label} plan (${formatBytes(
-            storageUsed,
-          )} already used). Files auto-delete after ${formatRetention(limits.retentionMinutes)}, or upgrade your plan.`,
-        );
+      setChecking(true);
+      const problem = await planProblem(files);
+      setChecking(false);
+      if (problem) {
+        toast.error(problem);
         return;
       }
     }
@@ -223,7 +194,7 @@ export function ToolWorkspace({ tool, icon }: { tool: WorkspaceTool; icon: React
     // Only *server* tasks count against quota/history. A client result never
     // hit the backend; one that fell back to the server (result.client unset)
     // is recorded authoritatively there — bump the local count for those.
-    if (result && result.status !== "failed" && !result.client && loggedIn) {
+    if (result && result.status !== "failed" && !result.client) {
       bumpTasks();
     }
   }
@@ -509,6 +480,8 @@ export function ToolWorkspace({ tool, icon }: { tool: WorkspaceTool; icon: React
                 accept={tool.accept}
                 multiple={tool.multiple}
                 maxSizeMb={maxMb}
+                checkSize={planReady}
+                disabled={checking}
               />
               <ImportSources
                 accept={tool.accept}
@@ -538,10 +511,10 @@ export function ToolWorkspace({ tool, icon }: { tool: WorkspaceTool; icon: React
                 size="xl"
                 className="w-full"
                 onClick={handleRun}
-                disabled={files.length === 0 || (loggedIn && !planReady && !clientTool)}
+                disabled={files.length === 0 || checking}
               >
-                <Sparkles className="h-4 w-4" />
-                {tool.actionLabel}
+                {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                {checking ? "Starting…" : tool.actionLabel}
               </Button>
               <p className="text-center text-xs text-muted-foreground">
                 {files.length === 0

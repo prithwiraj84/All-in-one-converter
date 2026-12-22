@@ -247,9 +247,9 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
       {/* Related tools */}
       <section className="border-t border-border bg-surface/50 py-10 sm:py-16">
         <Container size="wide">
-          <div className="mb-4 flex items-center justify-between sm:mb-8">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 sm:mb-8">
             <h2 className="font-display text-2xl font-bold sm:text-3xl">Related tools</h2>
-            <Link href={categoryHref(category.key)} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary">
+            <Link href={categoryHref(category.key)} className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap text-sm font-medium text-primary">
               All {category.label} <ArrowRight className="h-4 w-4" />
             </Link>
           </div>

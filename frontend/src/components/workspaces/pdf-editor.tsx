@@ -260,6 +260,13 @@ function Canvas({ slug, mode, pdf }: { slug: string; mode: "edit" | "sign"; pdf:
   const pageWidth = Math.min(areaWidth, MAX_WIDTH) * zoom;
   const swatchColor = active?.color ?? color;
 
+  // Beside the tools on a computer; on phones the tools need that whole row.
+  const saveButton = (className: string) => (
+    <Button variant="gradient" className={cn("shrink-0", className)} onClick={() => { setEditing(null); setSaving(true); }} disabled={!items.length}>
+      <Download className="h-4 w-4" /> Save PDF
+    </Button>
+  );
+
   return (
     <div>
       {/* Toolbar: stays under the site header while the pages scroll. */}
@@ -285,10 +292,7 @@ function Canvas({ slug, mode, pdf }: { slug: string; mode: "edit" | "sign"; pdf:
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { void onImage(e.target.files?.[0]); e.target.value = ""; }} />
             </label>
           </div>
-          <Button variant="gradient" className="shrink-0" onClick={() => { setEditing(null); setSaving(true); }} disabled={!items.length}>
-            <Download className="h-4 w-4" /> <span className="hidden sm:inline">Save PDF</span>
-            <span className="sm:hidden">Save</span>
-          </Button>
+          {saveButton("hidden sm:inline-flex")}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Colour">
@@ -327,11 +331,12 @@ function Canvas({ slug, mode, pdf }: { slug: string; mode: "edit" | "sign"; pdf:
               <IconButton icon={Trash2} label="Delete" onClick={() => remove(active.id)} />
             </div>
           )}
-          <div className="ml-auto flex items-center gap-1">
+          <div className="flex w-full items-center gap-1 sm:ml-auto sm:w-auto">
             <IconButton icon={Undo2} label="Undo" onClick={history.undo} disabled={!history.canUndo} />
             <IconButton icon={Redo2} label="Redo" onClick={history.redo} disabled={!history.canRedo} />
             <IconButton icon={ZoomOut} label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} disabled={zoom <= 0.5} />
             <IconButton icon={ZoomIn} label="Zoom in" onClick={() => setZoom((z) => Math.min(3, z + 0.25))} disabled={zoom >= 3} />
+            {saveButton("ml-auto sm:hidden")}
           </div>
         </div>
         <p className="text-xs text-muted-foreground" aria-live="polite">

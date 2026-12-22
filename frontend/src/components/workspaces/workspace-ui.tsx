@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Loader2, RotateCcw, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { usePlan } from "@/hooks/use-plan";
@@ -13,9 +13,10 @@ import { FavoriteButton, FeedbackThumbs } from "@/components/tools/result-extras
 import { DownloadArea, Notice } from "@/components/generators/generator-ui";
 import { saveBlob } from "@/lib/generators/shared";
 
-/** Card with the tool's title bar. `actions` sit on the right of the bar. */
+/** Card with the tool's title bar. `actions` sit on the right of the bar, or in
+ *  a row of their own on phones, where they would squeeze the title. */
 export function WorkspaceCard({
-  slug, icon: Icon, title, description, actions, children, className,
+  slug, icon: Icon, title, description, actions, children, className, cardRef,
 }: {
   slug: string;
   icon: LucideIcon;
@@ -24,10 +25,11 @@ export function WorkspaceCard({
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
+  cardRef?: Ref<HTMLDivElement>;
 }) {
   return (
     // overflow-clip (not hidden) keeps the corners round without breaking sticky toolbars.
-    <div className="overflow-clip rounded-2xl border border-border bg-card text-left shadow-card">
+    <div ref={cardRef} className="scroll-mt-20 overflow-clip rounded-2xl border border-border bg-card text-left shadow-card">
       <div className="flex flex-wrap items-center gap-3 border-b border-border bg-surface/60 px-4 py-3.5 sm:px-6">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-gradient text-white">
           <Icon className="h-5 w-5" />
@@ -36,7 +38,7 @@ export function WorkspaceCard({
           <h2 className="font-display text-base font-semibold leading-tight">{title}</h2>
           <p className="truncate text-xs text-muted-foreground">{description}</p>
         </div>
-        {actions}
+        {actions && <div className="order-last w-full sm:order-none sm:w-auto [&>button]:w-full">{actions}</div>}
         <FavoriteButton slug={slug} title={title} />
       </div>
       <div className={cn("p-4 sm:p-6", className)}>{children}</div>
@@ -57,7 +59,7 @@ export function FileStart({
   catchDrops?: boolean;
   note?: string;
 }) {
-  const { limits } = usePlan();
+  const { limits, ready } = usePlan();
   const handler = useRef(onFiles);
   handler.current = onFiles;
 
@@ -78,6 +80,7 @@ export function FileStart({
         accept={accept}
         multiple={multiple}
         maxSizeMb={Math.round(limits.maxFileBytes / (1024 * 1024))}
+        checkSize={ready}
       />
       <p className="text-center text-xs text-muted-foreground">{note}</p>
     </div>

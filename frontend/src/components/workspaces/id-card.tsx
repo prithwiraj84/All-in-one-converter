@@ -94,7 +94,7 @@ export function IdCardSheet({ slug }: { slug: string }) {
   const any = front.photo || back.photo;
   return (
     <WorkspaceCard slug={slug} icon={IdCard} title="ID Card on One A4 Page" description="Aadhaar, PAN, voter ID, licence or any card" actions={any && <StartOver onClick={() => { front.close(); back.close(); }} label="Start over" />}>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-6">
           <Side slug={slug} label="Front" state={front} box={boxes[0]} onBox={(b) => setBoxes(([, k]) => [b, k])} />
           <Side slug={slug} label="Back" catchDrops={Boolean(front.photo)} state={back} box={boxes[1]} onBox={(b) => setBoxes(([f]) => [f, b])} />
@@ -112,7 +112,7 @@ export function IdCardSheet({ slug }: { slug: string }) {
           </div>
           <ToggleField label="Black and white" checked={grey} onChange={setGrey} />
           <div className="grid place-items-center rounded-xl border border-border bg-surface p-3">
-            <canvas ref={preview} aria-label="Preview of the A4 page" className="max-h-80 bg-white shadow" style={{ aspectRatio: "210 / 297" }} />
+            <canvas ref={preview} aria-label="Preview of the A4 page" className="max-h-80 max-w-full bg-white shadow" style={{ aspectRatio: "210 / 297" }} />
           </div>
           <SelectField id="card-format" label="File" value={format} onChange={(v) => setFormat(v as "pdf")} options={[{ value: "pdf", label: "PDF" }, { value: "jpg", label: "JPG" }]} />
           <SaveButton slug={slug} label="Download the A4 page" disabled={!any} make={async () => ({ blob: await sheetFile(draw(), format), filename: `id-card-a4.${format}` })} />

@@ -183,7 +183,7 @@ export function SocialButtons({ redirectTo, onBeforeRedirect }: SocialButtonsPro
           type="button"
           variant="outline"
           size="lg"
-          className="w-full"
+          className="w-full px-3 text-sm sm:text-base"
           disabled={loading !== null}
           onClick={() => handleOAuth("google")}
         >
@@ -200,7 +200,7 @@ export function SocialButtons({ redirectTo, onBeforeRedirect }: SocialButtonsPro
         type="button"
         variant="outline"
         size="lg"
-        className={cn("w-full", googleButton && "h-10 rounded-full text-sm")}
+        className={cn("w-full px-3 text-sm", googleButton ? "h-10 rounded-full" : "sm:text-base")}
         disabled={loading !== null}
         onClick={() => handleOAuth("github")}
       >

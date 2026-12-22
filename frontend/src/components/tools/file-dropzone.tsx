@@ -18,6 +18,8 @@ interface FileDropzoneProps {
   accept?: string[];
   multiple?: boolean;
   maxSizeMb?: number;
+  /** False while the visitor's plan is loading: their real limit may be higher. */
+  checkSize?: boolean;
   disabled?: boolean;
 }
 
@@ -74,6 +76,7 @@ export function FileDropzone({
   accept,
   multiple = false,
   maxSizeMb = 100,
+  checkSize = true,
   disabled,
 }: FileDropzoneProps) {
   const onDrop = useCallback(
@@ -89,7 +92,7 @@ export function FileDropzone({
     onDrop,
     accept: dropzoneAccept(accept),
     multiple,
-    maxSize: maxSizeMb * 1024 * 1024,
+    maxSize: checkSize ? maxSizeMb * 1024 * 1024 : Infinity,
     disabled,
   });
   const rejection = rejectionMessage(fileRejections, formats || "supported", maxSizeMb);

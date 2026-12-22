@@ -50,7 +50,7 @@ export function CropPdf({ slug }: { slug: string }) {
       {!pdf || !size ? (
         <PdfStart slug={slug} title="Crop PDF" state={state} />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div ref={area} className="flex justify-center rounded-xl bg-surface py-4">
             {shown > 0 && (
               <CropFrame box={box} onChange={setBox} picture={size.w / size.h} className="shadow-md">

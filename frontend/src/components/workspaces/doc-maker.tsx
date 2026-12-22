@@ -78,7 +78,7 @@ export function DocMaker({
         </Button>
       }
     >
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,430px)]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,430px)]">
         <div className="min-w-0 space-y-7">{children}</div>
         <div className="min-w-0">
           <div className="space-y-4 lg:sticky lg:top-24">

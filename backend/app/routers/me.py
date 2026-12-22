@@ -7,6 +7,8 @@ member so billing/owner-only UI can be hidden for members.
 """
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -20,18 +22,23 @@ from app.core.quota import is_admin, require_user
 router = APIRouter(prefix="/api/me", tags=["me"])
 
 
+async def _programs() -> tuple[dict, dict]:
+    try:
+        return await app_settings.get("referrals"), await app_settings.get("students")
+    except AdminStoreError:
+        return {"enabled": False}, {"enabled": False}
+
+
 @router.get("/plan")
 async def my_plan(user: dict = Depends(require_user)) -> dict:
     uid = user["id"]
-    plan = await supa.effective_plan(uid, user.get("email"))
-    owner = await supa.is_paying_owner(uid)
+    # Looked up together: every page with a plan badge or limit waits for this.
+    plan, owner, (ref_cfg, stu_cfg) = await asyncio.gather(
+        supa.effective_plan(uid, user.get("email")), supa.is_paying_owner(uid), _programs()
+    )
     pro_until = await supa.get_pro_until(uid) if owner else None
     # `admin` shows the dashboard's Admin Panel link (the API itself re-checks).
     # `features` tells the dashboard which optional programs are switched on.
-    try:
-        ref_cfg, stu_cfg = await app_settings.get("referrals"), await app_settings.get("students")
-    except AdminStoreError:
-        ref_cfg, stu_cfg = {"enabled": False}, {"enabled": False}
     return {
         "plan": plan, "owner": owner, "pro_until": pro_until, "admin": is_admin(user),
         "features": {

@@ -48,7 +48,7 @@ export function RentReceipt({ slug }: { slug: string }) {
           <Field id="from" label="First month" type="month" value={d.from} onChange={(from) => set({ from, ...(d.to < from ? { to: from } : {}) })} />
           <Field id="to" label="Last month" type="month" value={d.to} min={d.from} onChange={(to) => set({ to })} error={d.to < d.from && "This is before the first month."} />
         </div>
-        <Button variant="outline" size="sm" onClick={() => set({ from: fyFrom, to: fyTo })}>Use this financial year (Apr {fyFrom.slice(0, 4)} to Mar {fyTo.slice(0, 4)})</Button>
+        <Button variant="outline" size="sm" className="h-auto min-h-9 whitespace-normal py-2" onClick={() => set({ from: fyFrom, to: fyTo })}>Use this financial year (Apr {fyFrom.slice(0, 4)} to Mar {fyTo.slice(0, 4)})</Button>
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField id="day" label="Date on each receipt" value={String(d.day)} onChange={(v) => set({ day: Number(v) })} options={[{ value: "0", label: "Last day of the month" }, ...Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: `Day ${i + 1} of the month` }))]} />
           <NumberField id="start" label="First receipt number" value={d.start} onChange={(start) => set({ start: Math.round(start) })} max={99999} />

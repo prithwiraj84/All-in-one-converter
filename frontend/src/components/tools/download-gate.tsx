@@ -25,7 +25,7 @@ export function DownloadGate({
   redirectTo: string;
 }) {
   return (
-    <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/[0.03] p-5">
+    <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/[0.03] p-4 sm:p-5">
       <div className="mb-3 flex items-center gap-2.5">
         <span className="grid h-9 w-9 place-items-center rounded-lg bg-fun-gradient text-white shadow-glow">
           <Lock className="h-4 w-4" />

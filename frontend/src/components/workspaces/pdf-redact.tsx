@@ -62,7 +62,7 @@ export function RedactPdf({ slug }: { slug: string }) {
           <Button variant="outline" className="w-full" onClick={() => setResult(null)}>Change the marks</Button>
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div ref={area} className="order-2 space-y-4 rounded-xl bg-surface p-2 sm:p-4 lg:order-1">
             {width > 0 && pdf.sizes.map((_, page) => (
               <MarkPage key={page} pdf={pdf} page={page} width={Math.min(width - 16, 760)} boxes={boxes} marking={marking} onAdd={(b) => setBoxes((all) => [...all, b])} onRemove={(b) => setBoxes((all) => all.filter((o) => o !== b))} />
