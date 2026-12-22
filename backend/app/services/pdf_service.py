@@ -1,4 +1,7 @@
-"""PDF processing: merge, split, compress, rotate, protect, unlock, numbers, watermark."""
+"""PDF processing: merge, split, rotate, protect, unlock, numbers, watermark.
+
+Compression, images, redaction, OCR and PowerPoint live in pdf_extra_service.
+"""
 from __future__ import annotations
 
 import zipfile
@@ -84,26 +87,6 @@ def split(job_id: str, src: Path, out_dir: Path, *, ranges: str = "") -> JobResu
             zf.write(page_path, arcname=f"{base}-page-{i + 1}.pdf")
             page_path.unlink(missing_ok=True)
     return file_result(job_id, "split-pdf", out, meta={"page_count": count})
-
-
-def compress(job_id: str, src: Path, out_dir: Path, *, level: str = "recommended") -> JobResult:
-    doc = fitz.open(str(src))
-    out = out_dir / f"{stem(src.name)}-compressed.pdf"
-    # Garbage-collect, deflate streams; aggressive options for "extreme".
-    deflate_images = level in ("recommended", "extreme")
-    doc.save(
-        str(out),
-        garbage=4,
-        deflate=True,
-        deflate_images=deflate_images,
-        deflate_fonts=True,
-        clean=True,
-    )
-    doc.close()
-    before = src.stat().st_size
-    after = out.stat().st_size
-    saved = max(0, round((1 - after / before) * 100)) if before else 0
-    return file_result(job_id, "compress-pdf", out, meta={"reduced_percent": saved, "level": level})
 
 
 def rotate(job_id: str, src: Path, out_dir: Path, *, angle: int = 90) -> JobResult:

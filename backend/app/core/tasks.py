@@ -13,17 +13,18 @@ from __future__ import annotations
 from typing import Callable
 
 from app.schemas.jobs import JobResult
-from app.services import document_service, image_service, media_service
+from app.services import document_service, image_service, media_service, pdf_extra_service
 
 Runner = Callable[[str, list, object], JobResult]
 
-IMG = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tiff", ".tif"}
+IMG = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tiff", ".tif", ".heic", ".heif"}
 VIDEO = {".mp4", ".webm", ".mov", ".avi", ".mkv"}
 AUDIO = {".mp3", ".wav", ".ogg", ".flac", ".aac", ".m4a"}
 DOCX = {".doc", ".docx", ".odt", ".rtf", ".txt"}
 XLSX = {".xls", ".xlsx", ".ods", ".csv"}
 PPTX = {".ppt", ".pptx", ".odp"}
 PDF = {".pdf"}
+SUBS = {".srt", ".vtt", ".ass"}
 
 
 def _video_convert(o: dict) -> Runner:
@@ -54,6 +55,17 @@ def _image_compress(o: dict) -> Runner:
     return lambda jid, paths, out: image_service.compress(jid, paths, out, quality=q)
 
 
+def _media(fn, **defaults) -> Callable[[dict], Runner]:
+    """A one-file media tool; `defaults` names its options and their fallbacks."""
+    return lambda o: (
+        lambda jid, paths, out: fn(jid, paths[0], out, **{k: o.get(k, v) for k, v in defaults.items()})
+    )
+
+
+def _media_many(fn, **defaults) -> Callable[[dict], Runner]:
+    return lambda o: (lambda jid, paths, out: fn(jid, paths, out, **{k: o.get(k, v) for k, v in defaults.items()}))
+
+
 def _doc(fn) -> Callable[[dict], Runner]:
     return lambda o: (lambda jid, paths, out: fn(jid, paths[0], out))
 
@@ -61,7 +73,22 @@ def _doc(fn) -> Callable[[dict], Runner]:
 # task -> (allowed_exts, build_runner, multiple)
 REGISTRY: dict[str, tuple[set[str], Callable[[dict], Runner], bool]] = {
     "video/convert": (VIDEO, _video_convert, False),
-    "audio/convert": (AUDIO, _audio_convert, False),
+    "video/compress": (
+        VIDEO, _media(media_service.video_compress, level="balanced", resolution="keep", target_mb=0), False,
+    ),
+    "video/trim": (VIDEO, _media(media_service.trim, start="", end=""), False),
+    "video/merge": (VIDEO, _media_many(media_service.merge_videos), True),
+    "video/mute": (VIDEO, _media(media_service.mute), False),
+    "video/burn-subtitles": (
+        VIDEO | SUBS, _media_many(media_service.burn_subtitles, size="medium", position="bottom"), True,
+    ),
+    # Videos are welcome too: MP4 to MP3 takes the sound out of a clip.
+    "audio/convert": (AUDIO | VIDEO, _audio_convert, False),
+    "audio/trim": (AUDIO, _media(media_service.trim, start="", end=""), False),
+    "audio/merge": (AUDIO, _media_many(media_service.merge_audio), True),
+    "audio/remove-noise": (AUDIO | VIDEO, _media(media_service.remove_noise, strength="medium"), False),
+    "ocr/searchable-pdf": (PDF, _media(pdf_extra_service.ocr_layer, lang="eng", force=False), False),
+    "document/pdf-to-ppt": (PDF, _doc(pdf_extra_service.to_pptx), False),
     "image/convert": (IMG, _image_convert, True),
     "image/resize": (IMG, _image_resize, True),
     "image/compress": (IMG, _image_compress, True),
@@ -76,7 +103,9 @@ REGISTRY: dict[str, tuple[set[str], Callable[[dict], Runner], bool]] = {
 # Only genuinely slow tools are worth the queue round-trip; fast tools (image)
 # stay synchronous even when the queue is configured.
 HEAVY = {
-    "video/convert", "audio/convert",
+    "video/convert", "video/compress", "video/trim", "video/merge", "video/mute", "video/burn-subtitles",
+    "audio/convert", "audio/trim", "audio/merge", "audio/remove-noise", "ocr/searchable-pdf",
+    "document/pdf-to-ppt",
     "document/pdf-to-word", "document/word-to-pdf", "document/pdf-to-excel",
     "document/excel-to-pdf", "document/ppt-to-pdf",
 }

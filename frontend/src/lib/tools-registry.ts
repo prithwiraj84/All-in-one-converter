@@ -34,8 +34,11 @@ import {
   Languages,
   QrCode,
   Barcode,
+  IdCard,
+  Calculator,
   type LucideIcon,
 } from "lucide-react";
+import { MORE_TOOLS, OCR_LANGUAGES } from "./tools-more";
 import type { ToolCategory } from "./types";
 
 /* ─────────────────────────────────────────────────────────────
@@ -58,15 +61,46 @@ export type ToolOption =
       type: "number";
       name: string;
       label: string;
-      default: number;
+      /** "" shows an empty box (the setting is optional). */
+      default: number | "";
       min?: number;
       max?: number;
       step?: number;
       suffix?: string;
+      placeholder?: string;
+      help?: string;
     }
-  | { type: "text"; name: string; label: string; default?: string; placeholder?: string }
+  | { type: "text"; name: string; label: string; default?: string; placeholder?: string; help?: string }
+  | { type: "textarea"; name: string; label: string; placeholder?: string }
   | { type: "password"; name: string; label: string; placeholder?: string }
   | { type: "toggle"; name: string; label: string; default: boolean };
+
+/** Tools with their own screen instead of the upload form (components/workspaces). */
+export type WorkspaceKind =
+  | "qr"
+  | "barcode"
+  | "edit-pdf"
+  | "sign-pdf"
+  | "organize-pdf"
+  | "delete-pdf-pages"
+  | "extract-pdf-pages"
+  | "crop-pdf"
+  | "fill-pdf-form"
+  | "redact-pdf"
+  | "compare-pdf"
+  | "crop-image"
+  | "passport-photo"
+  | "photo-collage"
+  | "exam-photo"
+  | "signature-resizer"
+  | "id-card"
+  | "gst-invoice"
+  | "rent-receipt"
+  | "resume-builder"
+  | "chat-with-pdf"
+  | "word-counter"
+  | "password-generator"
+  | "unit-converter";
 
 export interface Tool {
   slug: string;
@@ -88,9 +122,15 @@ export interface Tool {
   /** Whether the result is inline text (OCR) vs a downloadable file. */
   resultType: "file" | "text";
   options?: ToolOption[];
-  /** In-browser generator workspace instead of the upload flow (the upload
-   *  fields above are then unused). */
-  workspace?: "qr" | "barcode";
+  /** The tool's own screen instead of the upload form (the upload fields above
+   *  are then unused, unless `serverWork` is set). */
+  workspace?: WorkspaceKind;
+  /** A workspace that also sends something to the server. */
+  serverWork?: boolean;
+  /** Upload-form tool that runs in the browser with no server version. */
+  browserOnly?: boolean;
+  /** "How to use" steps, when the general ones don't fit. */
+  steps?: { title: string; text: string }[];
   featured?: boolean;
   popular?: boolean;
   seo: { title: string; description: string; keywords: string[] };
@@ -114,7 +154,7 @@ export const CATEGORIES: CategoryInfo[] = [
     key: "pdf",
     label: "PDF Tools",
     short: "PDF",
-    description: "Merge, split, compress, protect and edit PDF documents.",
+    description: "Edit, sign, merge, split, compress and protect PDF documents.",
     icon: FileText,
     gradient: "from-blue-500 to-indigo-600",
     accent: "text-blue-600",
@@ -132,7 +172,7 @@ export const CATEGORIES: CategoryInfo[] = [
     key: "image",
     label: "Image Tools",
     short: "Images",
-    description: "Convert, resize and compress images in any format.",
+    description: "Convert, crop, resize and compress images, and make passport photos.",
     icon: ImageIcon,
     gradient: "from-cyan-500 to-sky-600",
     accent: "text-cyan-600",
@@ -159,7 +199,7 @@ export const CATEGORIES: CategoryInfo[] = [
     key: "audio",
     label: "Audio Tools",
     short: "Audio",
-    description: "Convert audio between MP3, WAV, FLAC and more.",
+    description: "Convert, trim, join and clean up audio.",
     icon: AudioLines,
     gradient: "from-pink-500 to-rose-600",
     accent: "text-pink-600",
@@ -168,7 +208,7 @@ export const CATEGORIES: CategoryInfo[] = [
     key: "video",
     label: "Video Tools",
     short: "Video",
-    description: "Convert and optimize video for any platform.",
+    description: "Convert, compress, trim and join video, and add subtitles.",
     icon: Film,
     gradient: "from-red-500 to-orange-600",
     accent: "text-red-600",
@@ -186,7 +226,7 @@ export const CATEGORIES: CategoryInfo[] = [
     key: "ai",
     label: "AI Tools",
     short: "AI Tools",
-    description: "Summarize and understand documents with AI.",
+    description: "Ask questions about documents, make notes and quizzes, translate and more.",
     icon: Sparkles,
     gradient: "from-fuchsia-500 to-purple-600",
     accent: "text-fuchsia-600",
@@ -199,6 +239,24 @@ export const CATEGORIES: CategoryInfo[] = [
     icon: QrCode,
     gradient: "from-indigo-500 to-blue-600",
     accent: "text-indigo-600",
+  },
+  {
+    key: "india",
+    label: "India Tools",
+    short: "India Tools",
+    description: "Exam photos and signatures, ID cards on A4, GST invoices, rent receipts and resumes.",
+    icon: IdCard,
+    gradient: "from-orange-500 to-green-600",
+    accent: "text-orange-600",
+  },
+  {
+    key: "utility",
+    label: "Quick Utilities",
+    short: "Utilities",
+    description: "Count words, make passwords, and convert units, CSV, JSON and Excel.",
+    icon: Calculator,
+    gradient: "from-teal-500 to-emerald-600",
+    accent: "text-teal-600",
   },
 ];
 
@@ -293,6 +351,16 @@ export const TOOLS: Tool[] = [
           { label: "Recommended", value: "recommended" },
           { label: "Extreme (smallest size)", value: "extreme" },
         ],
+      },
+      {
+        type: "number",
+        name: "target_kb",
+        label: "Make it smaller than (KB, optional)",
+        default: "",
+        min: 20,
+        max: 100000,
+        placeholder: "e.g. 100",
+        help: "For forms with a size limit. We get as close as we can while the text stays readable.",
       },
     ],
     seo: {
@@ -730,13 +798,14 @@ export const TOOLS: Tool[] = [
     category: "ocr",
     description: "Extract editable text from images and screenshots with OCR.",
     longDescription:
-      "Image to Text uses optical character recognition to pull readable, copyable text out of photos, screenshots and scans in dozens of languages.",
+      "Image to Text uses optical character recognition to pull readable, copyable text out of photos, screenshots and scans in English, Hindi, Bengali, Tamil and other languages.",
     icon: ScanText,
     accept: IMG,
     multiple: false,
     endpoint: "/api/ocr/image",
     actionLabel: "Extract Text",
     resultType: "text",
+    options: [{ type: "select", name: "lang", label: "Language in the picture", default: "eng", options: OCR_LANGUAGES }],
     featured: true,
     seo: {
       title: "Image to Text — Free Online OCR Converter",
@@ -758,6 +827,7 @@ export const TOOLS: Tool[] = [
     endpoint: "/api/ocr/pdf",
     actionLabel: "Extract Text",
     resultType: "text",
+    options: [{ type: "select", name: "lang", label: "Language in the document", default: "eng", options: OCR_LANGUAGES }],
     featured: true,
     seo: {
       title: "PDF to Text — Extract Text from PDF with OCR Online",
@@ -1869,6 +1939,9 @@ export const TOOLS: Tool[] = [
       keywords: ["zip to tar", "convert zip to tar", "archive converter"],
     },
   },
+
+  /* Everything added later lives in tools-more.ts */
+  ...MORE_TOOLS,
 ];
 
 /* ── Derived lookups ─────────────────────────────────────────── */

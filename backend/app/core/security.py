@@ -83,7 +83,7 @@ class ConcurrencyLimitMiddleware(BaseHTTPMiddleware):
 
     # /api/worker runs the offloaded heavy jobs, so it counts against the heavy
     # cap too — overflow gets a 503 and QStash simply retries it later.
-    HEAVY_PREFIXES = ("/api/document/", "/api/video/", "/api/ai/", "/api/worker/")
+    HEAVY_PREFIXES = ("/api/document/", "/api/video/", "/api/ai/", "/api/worker/", "/api/ocr/searchable-pdf")
 
     def __init__(self, app):
         super().__init__(app)
@@ -141,8 +141,9 @@ class ConcurrencyLimitMiddleware(BaseHTTPMiddleware):
 ALLOWED_EXTENSIONS = {
     # documents
     ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".rtf", ".odt",
+    ".csv", ".tsv", ".json", ".srt", ".vtt", ".ass",
     # images
-    ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tiff", ".tif", ".heic",
+    ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tiff", ".tif", ".heic", ".heif",
     # audio
     ".mp3", ".wav", ".ogg", ".flac", ".aac", ".m4a",
     # video

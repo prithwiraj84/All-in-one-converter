@@ -5,7 +5,9 @@ from fastapi import APIRouter, File, Form, UploadFile
 
 from app.core.dependencies import run_job
 from app.schemas.jobs import JobResult
-from app.services import ai_image_service, ai_media_service, ai_service, ai_translate_service
+from app.services import (
+    ai_image_service, ai_media_service, ai_service, ai_study_service, ai_translate_service,
+)
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
@@ -137,4 +139,52 @@ async def translate(
         runner=lambda jid, paths, out: ai_translate_service.translate(
             jid, paths[0], out, target=target, source=source, fmt=format
         ),
+    )
+
+
+# ── Study, handwriting and résumé tools ─────────────────────────────
+@router.post("/chat/open", response_model=JobResult)
+async def chat_open(files: list[UploadFile] = File(...)):
+    """Opens a document for "Chat with PDF"; questions then go to /api/chat/ask."""
+    return await run_job(
+        files, allowed_exts=DOC_TEXT, runner=lambda jid, paths, out: ai_study_service.chat_open(jid, paths[0]),
+    )
+
+
+@router.post("/notes", response_model=JobResult)
+async def notes(files: list[UploadFile] = File(...), length: str = Form("standard"), language: str = Form("auto")):
+    return await run_job(
+        files, allowed_exts=DOC_TEXT,
+        runner=lambda jid, paths, out: ai_study_service.notes(jid, paths[0], length=length, language=language),
+    )
+
+
+@router.post("/quiz", response_model=JobResult)
+async def quiz(
+    files: list[UploadFile] = File(...),
+    count: int = Form(10),
+    kind: str = Form("mcq"),
+    level: str = Form("medium"),
+    language: str = Form("auto"),
+):
+    return await run_job(
+        files, allowed_exts=DOC_TEXT,
+        runner=lambda jid, paths, out: ai_study_service.quiz(
+            jid, paths[0], count=count, kind=kind, level=level, language=language
+        ),
+    )
+
+
+@router.post("/handwriting", response_model=JobResult)
+async def handwriting(files: list[UploadFile] = File(...)):
+    return await run_job(
+        files, allowed_exts=IMG | {".heic", ".heif", ".pdf"},
+        runner=lambda jid, paths, out: ai_study_service.handwriting(jid, paths[0], out),
+    )
+
+
+@router.post("/resume-check", response_model=JobResult)
+async def resume_check(files: list[UploadFile] = File(...), job: str = Form("")):
+    return await run_job(
+        files, allowed_exts=DOC_TEXT, runner=lambda jid, paths, out: ai_study_service.resume_check(jid, paths[0], job=job),
     )

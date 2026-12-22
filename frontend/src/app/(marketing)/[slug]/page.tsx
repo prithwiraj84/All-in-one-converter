@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, CheckCircle2, ShieldCheck, Upload, Cpu, Download, PenLine, Palette } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, ShieldCheck, Upload, Cpu, Download, PenLine, Palette } from "lucide-react";
 import {
   ALL_TOOL_SLUGS,
   getTool,
@@ -12,12 +12,14 @@ import {
 import { FAQS, SITE } from "@/lib/site-config";
 import { getPlanCatalog } from "@/lib/plan-catalog-server";
 import { fillPlanCopy } from "@/lib/plan-copy";
+import { guidesForTool } from "@/lib/guides";
+import { toolFaqs, toolHighlights, toolSteps } from "@/lib/tool-place";
 import { absoluteUrl, cn } from "@/lib/utils";
 import { Container } from "@/components/shared/container";
 import { Reveal } from "@/components/shared/reveal";
 import { Badge } from "@/components/ui/badge";
 import { ToolWorkspace } from "@/components/tools/tool-workspace";
-import { GeneratorWorkspace } from "@/components/generators/generator-workspace";
+import { ToolScreen } from "@/components/workspaces/tool-screen";
 import { ToolCard } from "@/components/tools/tool-card";
 import { AdUnit } from "@/components/ads/ad-unit";
 import {
@@ -64,31 +66,8 @@ export async function generateMetadata({
   };
 }
 
-const STEPS = [
-  { icon: Upload, title: "Upload your file", text: "Drag & drop or browse — your file uploads over an encrypted connection." },
-  { icon: Cpu, title: "We process it", text: "Our optimized engine does the work in seconds, right in the cloud." },
-  { icon: Download, title: "Download the result", text: "Grab your file instantly. We delete it automatically afterwards." },
-];
-
-const GENERATOR_STEPS = [
-  { icon: PenLine, title: "Add your content", text: "Pick a type and fill in the details — the preview updates as you type." },
-  { icon: Palette, title: "Customize the design", text: "Set colors, size, style and text until it looks exactly right." },
-  { icon: Download, title: "Download", text: "Save print-ready PNG or SVG files, or a whole batch as a ZIP." },
-];
-
-const FILE_HIGHLIGHTS = [
-  "100% free with no watermark",
-  "Secure, encrypted processing",
-  "Files auto-deleted after {free_retention}",
-  "Works on any device",
-];
-
-const GENERATOR_HIGHLIGHTS = [
-  "100% free, no watermark",
-  "Private — made in your browser",
-  "PNG, SVG & batch ZIP",
-  "Works on any device",
-];
+const UPLOAD_ICONS = [Upload, Cpu, Download];
+const SCREEN_ICONS = [PenLine, Palette, Download];
 
 export default async function ToolPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -101,30 +80,15 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
     .concat(FEATURED_TOOLS.filter((t) => t.category !== tool.category))
     .slice(0, 4);
 
-  const generator = tool.workspace ? <GeneratorWorkspace kind={tool.workspace} slug={tool.slug} /> : null;
+  const screen = tool.workspace ? <ToolScreen kind={tool.workspace} slug={tool.slug} /> : null;
   const plans = await getPlanCatalog();
-  const steps = generator ? GENERATOR_STEPS : STEPS;
-  const highlights = (generator ? GENERATOR_HIGHLIGHTS : FILE_HIGHLIGHTS).map((h) => fillPlanCopy(h, plans));
+  const steps = toolSteps(tool);
+  const icons = screen ? SCREEN_ICONS : UPLOAD_ICONS;
+  const highlights = toolHighlights(tool).map((h) => fillPlanCopy(h, plans));
+  const guides = guidesForTool(tool.slug);
 
-  const toolFaqs = [
-    ...(tool.faqs ?? []),
-    {
-      question: `Is ${tool.title} free to use?`,
-      answer: `Yes — ${tool.title} is completely free with generous daily limits. No signup or watermark required.`,
-    },
-    generator
-      ? {
-          question: "Is my data private?",
-          answer:
-            "Yes. Everything is generated right in your browser — nothing you type or upload is sent to our servers.",
-        }
-      : {
-          question: "Are my files safe?",
-          answer:
-            "Absolutely. Files are transferred over encrypted TLS connections and deleted automatically {retention}. We never share or sell your data.",
-        },
-    ...FAQS.slice(0, 2),
-  ].map((f) => ({ ...f, answer: fillPlanCopy(f.answer, plans) }));
+  // The site-wide "are my files safe" answer describes uploads, so it's left out here.
+  const faqs = [...(tool.faqs ?? []), ...toolFaqs(tool), ...FAQS.slice(0, 1)].map((f) => ({ ...f, answer: fillPlanCopy(f.answer, plans) }));
 
   return (
     <>
@@ -135,7 +99,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
             description: tool.seo.description,
             url: absoluteUrl(`/${tool.slug}`),
           }),
-          faqSchema(toolFaqs),
+          faqSchema(faqs),
           breadcrumbSchema([
             { name: "Home", url: SITE.url },
             { name: "Tools", url: absoluteUrl("/tools") },
@@ -144,8 +108,8 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
         ]}
       />
 
-      {/* Hero + workspace. Generators use overflow-x-clip so their sticky preview works. */}
-      <section className={cn("relative", generator ? "overflow-x-clip" : "overflow-hidden")}>
+      {/* Hero + tool. overflow-x-clip keeps the sticky previews and toolbars working. */}
+      <section className={cn("relative", screen ? "overflow-x-clip" : "overflow-hidden")}>
         <div className="pointer-events-none absolute inset-0 -z-10">
           <div className="absolute left-1/2 top-0 h-[480px] w-[820px] -translate-x-1/2 rounded-full bg-brand-gradient opacity-[0.08] blur-3xl" />
           <div className="absolute inset-0 bg-grid opacity-[0.4]" />
@@ -161,7 +125,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
             <span className="truncate text-foreground">{tool.title}</span>
           </nav>
 
-          {generator ? (
+          {screen ? (
             <>
               <Reveal className="mx-auto max-w-3xl text-center">
                 <Badge variant="outline" className="mb-3 sm:mb-4">
@@ -170,7 +134,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
                 <h1 className="font-display text-3xl font-bold tracking-tight sm:text-5xl">
                   {tool.title}
                 </h1>
-                {/* Clamped on phones so the generator itself is close to the top. */}
+                {/* Clamped on phones so the tool itself is close to the top. */}
                 <p className="mt-3 line-clamp-3 text-base text-muted-foreground sm:mt-4 sm:line-clamp-none sm:text-lg">
                   {tool.longDescription}
                 </p>
@@ -183,7 +147,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
                   ))}
                 </ul>
               </Reveal>
-              <Reveal className="mt-6 sm:mt-10">{generator}</Reveal>
+              <Reveal className="mt-6 sm:mt-10">{screen}</Reveal>
             </>
           ) : (
             /* Phones: title → tool → details, so the tool is visible without scrolling.
@@ -228,26 +192,40 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
         <Container size="wide">
           <Reveal className="mx-auto mb-10 max-w-xl text-center">
             <h2 className="font-display text-2xl font-bold sm:text-3xl">
-              How to use {generator ? `the ${tool.title}` : tool.title}
+              How to use {tool.title}
             </h2>
-            <p className="mt-2 text-muted-foreground">Three simple steps. No software to install.</p>
+            <p className="mt-2 text-muted-foreground">Three steps, nothing to install.</p>
           </Reveal>
           <div className="grid gap-6 md:grid-cols-3">
-            {steps.map((step, i) => (
+            {steps.map((step, i) => {
+              const Icon = icons[i];
+              return (
               <Reveal key={step.title} delay={i * 0.1}>
                 <div className="relative rounded-2xl border border-border bg-card p-6 shadow-card">
                   <span className="absolute right-5 top-5 font-display text-4xl font-bold text-muted/60">
                     {i + 1}
                   </span>
                   <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand-gradient text-white">
-                    <step.icon className="h-5 w-5" />
+                    <Icon className="h-5 w-5" />
                   </span>
                   <h3 className="mt-4 font-display text-lg font-semibold">{step.title}</h3>
                   <p className="mt-1.5 text-sm text-muted-foreground">{step.text}</p>
                 </div>
               </Reveal>
-            ))}
+              );
+            })}
           </div>
+          {guides.length > 0 && (
+            <ul className="mx-auto mt-8 flex max-w-3xl flex-wrap justify-center gap-3">
+              {guides.map((g) => (
+                <li key={g.slug}>
+                  <Link href={`/guides/${g.slug}`} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium transition-colors hover:border-primary/40 hover:text-primary">
+                    <BookOpen className="h-4 w-4 text-primary" /> {g.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </Container>
       </section>
 
@@ -263,8 +241,8 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
             <h2 className="font-display text-2xl font-bold sm:text-3xl">Frequently asked questions</h2>
           </Reveal>
           <Accordion type="single" collapsible className="rounded-2xl border border-border bg-card px-6">
-            {toolFaqs.map((faq, i) => (
-              <AccordionItem key={i} value={`faq-${i}`} className={i === toolFaqs.length - 1 ? "border-b-0" : ""}>
+            {faqs.map((faq, i) => (
+              <AccordionItem key={i} value={`faq-${i}`} className={i === faqs.length - 1 ? "border-b-0" : ""}>
                 <AccordionTrigger>{faq.question}</AccordionTrigger>
                 <AccordionContent>{faq.answer}</AccordionContent>
               </AccordionItem>

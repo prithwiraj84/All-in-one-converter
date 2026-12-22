@@ -1,7 +1,15 @@
-/** @type {import('next').NextConfig} */
+import { readFileSync } from "node:fs";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+// The viewer files are copied to public/pdfjs/<version> by scripts/copy-pdfjs.mjs.
+const PDFJS_VERSION = JSON.parse(
+  readFileSync(new URL("./node_modules/pdfjs-dist/package.json", import.meta.url), "utf8"),
+).version;
+
+/** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: { PDFJS_VERSION },
   reactStrictMode: true,
   poweredByHeader: false,
   output: "standalone",
@@ -25,6 +33,11 @@ const nextConfig = {
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
           { key: "Content-Type", value: "application/javascript; charset=utf-8" },
         ],
+      },
+      {
+        // The version is in the path, so browsers can keep these for good.
+        source: "/pdfjs/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {
         source: "/(.*)",

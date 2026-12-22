@@ -41,7 +41,8 @@ def file_hash(path: Path) -> str:
 
 
 def make_key(input_hashes: list[str], tool: str, options: dict, user_id: str | None) -> str:
-    base = "|".join(sorted(input_hashes)) + "::" + (tool or "") + "::" + json.dumps(options or {}, sort_keys=True)
+    # In upload order: joining A + B is not the same job as B + A.
+    base = "|".join(input_hashes) + "::" + (tool or "") + "::" + json.dumps(options or {}, sort_keys=True)
     if not settings.cache_cross_user and user_id:
         base += "::u=" + user_id
     return _NS + hashlib.sha256(base.encode()).hexdigest()

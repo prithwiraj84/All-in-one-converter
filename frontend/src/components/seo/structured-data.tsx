@@ -35,11 +35,6 @@ export function softwareAppSchema({
     applicationCategory: "UtilitiesApplication",
     operatingSystem: "Any",
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: "4.9",
-      ratingCount: "12840",
-    },
     publisher: { "@type": "Organization", name: SITE.name, url: SITE.url },
   };
 }
@@ -77,6 +72,22 @@ export function faqSchema(faqs: { question: string; answer: string }[]) {
       name: f.question,
       acceptedAnswer: { "@type": "Answer", text: f.answer },
     })),
+  };
+}
+
+export function articleSchema({ title, description, url, modified }: { title: string; description: string; url: string; modified: string }) {
+  const publisher = { "@type": "Organization", name: SITE.name, url: SITE.url };
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: title,
+    description,
+    mainEntityOfPage: url,
+    image: `${SITE.url}${SITE.ogImage}`,
+    datePublished: "2026-12-22",
+    dateModified: modified,
+    author: publisher,
+    publisher,
   };
 }
 

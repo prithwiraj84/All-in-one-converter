@@ -10,7 +10,7 @@ import { ToolsBrowser } from "@/components/tools/tools-browser";
 export const metadata: Metadata = {
   title: "All Tools — 100+ Free File Tools",
   description:
-    "Browse every file tool in one place — convert, compress, edit, protect and optimize PDFs, images, videos, audio, documents and more. 100% free, no signup, files auto-deleted.",
+    "Browse every file tool in one place — convert, compress, edit, protect and optimize PDFs, images, videos, audio, documents and more. Free, no watermark, and uploads are deleted automatically.",
   alternates: { canonical: absoluteUrl("/tools") },
   openGraph: {
     title: "All Tools — 100+ Free File Tools",

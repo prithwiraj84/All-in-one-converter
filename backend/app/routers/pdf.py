@@ -5,10 +5,11 @@ from fastapi import APIRouter, File, Form, UploadFile
 
 from app.core.dependencies import run_job
 from app.schemas.jobs import JobResult
-from app.services import pdf_service
+from app.services import pdf_extra_service, pdf_service
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 PDF = {".pdf"}
+IMG = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tiff", ".tif", ".heic", ".heif"}
 
 
 @router.post("/merge", response_model=JobResult)
@@ -28,10 +29,14 @@ async def split(files: list[UploadFile] = File(...), ranges: str = Form("")):
 
 
 @router.post("/compress", response_model=JobResult)
-async def compress(files: list[UploadFile] = File(...), level: str = Form("recommended")):
+async def compress(
+    files: list[UploadFile] = File(...), level: str = Form("recommended"), target_kb: int = Form(0)
+):
     return await run_job(
         files, allowed_exts=PDF,
-        runner=lambda jid, paths, out: pdf_service.compress(jid, paths[0], out, level=level),
+        runner=lambda jid, paths, out: pdf_extra_service.compress(
+            jid, paths[0], out, level=level, target_kb=target_kb
+        ),
     )
 
 
@@ -80,4 +85,40 @@ async def watermark(
     return await run_job(
         files, allowed_exts=PDF,
         runner=lambda jid, paths, out: pdf_service.watermark(jid, paths[0], out, text=text, opacity=opacity),
+    )
+
+
+@router.post("/to-images", response_model=JobResult)
+async def to_images(
+    files: list[UploadFile] = File(...),
+    target: str = Form("jpg"),
+    dpi: int = Form(150),
+    pages: str = Form(""),
+):
+    return await run_job(
+        files, allowed_exts=PDF,
+        runner=lambda jid, paths, out: pdf_extra_service.to_images(jid, paths[0], out, target=target, dpi=dpi, pages=pages),
+    )
+
+
+@router.post("/from-images", response_model=JobResult)
+async def from_images(
+    files: list[UploadFile] = File(...),
+    page_size: str = Form("a4"),
+    orientation: str = Form("auto"),
+    margin: str = Form("small"),
+):
+    return await run_job(
+        files, allowed_exts=IMG, multiple=True,
+        runner=lambda jid, paths, out: pdf_extra_service.from_images(
+            jid, paths, out, page_size=page_size, orientation=orientation, margin=margin
+        ),
+    )
+
+
+@router.post("/redact", response_model=JobResult)
+async def redact(files: list[UploadFile] = File(...), boxes: str = Form("[]"), words: str = Form("")):
+    return await run_job(
+        files, allowed_exts=PDF,
+        runner=lambda jid, paths, out: pdf_extra_service.redact(jid, paths[0], out, boxes=boxes, words=words),
     )

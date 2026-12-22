@@ -21,5 +21,4 @@ def download(job_id: str, filename: str) -> FileResponse:
         path,
         filename=filename,
         media_type="application/octet-stream",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

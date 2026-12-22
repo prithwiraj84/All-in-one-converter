@@ -86,7 +86,9 @@ def _report_from_progress_file(path: str, duration: float, stage: str) -> None:
     progress.report(seconds / duration * 100.0, stage)
 
 
-def run_ffmpeg(cmd: list[str], src: Path, *, timeout: int = 600, stage: str = "encoding") -> None:
+def run_ffmpeg(
+    cmd: list[str], src: Path, *, timeout: int = 600, stage: str = "encoding", duration: float | None = None
+) -> None:
     """Run an ffmpeg command, streaming real progress when the input duration is
     known. Falls back to a plain blocking run when progress can't be tracked
     (no ffprobe / unknown duration). Raises ProcessingError on failure/timeout.
@@ -95,7 +97,7 @@ def run_ffmpeg(cmd: list[str], src: Path, *, timeout: int = 600, stage: str = "e
     stderr to another temp file (regular files never block), poll the progress
     file every 0.5s, and enforce an overall deadline.
     """
-    duration = ffprobe_duration(src)
+    duration = duration or ffprobe_duration(src)
     if not duration:
         run_command(cmd, timeout=timeout)
         return

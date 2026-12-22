@@ -17,8 +17,22 @@ def _configure_tesseract() -> None:
     pytesseract.pytesseract.tesseract_cmd = ensure_binary(settings.tesseract_cmd)
 
 
+def check_lang(lang: str) -> str:
+    """'eng' or 'eng+hin' → a language set that is really installed here."""
+    wanted = [p for p in lang.lower().split("+") if p.isalpha() and len(p) == 3][:3] or ["eng"]
+    try:
+        installed = set(pytesseract.get_languages(config=""))
+    except Exception:  # noqa: BLE001 - let Tesseract itself report a problem
+        return "+".join(wanted)
+    missing = [p for p in wanted if p not in installed]
+    if missing:
+        raise ProcessingError(f"Text recognition isn't available for '{missing[0]}' on this server.")
+    return "+".join(wanted)
+
+
 def image_to_text(job_id: str, src: Path, *, lang: str = "eng") -> JobResult:
     _configure_tesseract()
+    lang = check_lang(lang)
     try:
         with Image.open(src) as img:
             text = pytesseract.image_to_string(img, lang=lang)
@@ -40,6 +54,7 @@ def pdf_to_text(job_id: str, src: Path, *, lang: str = "eng") -> JobResult:
     # Scanned PDF (no embedded text) → render pages and OCR them.
     if not extracted:
         _configure_tesseract()
+        lang = check_lang(lang)
         ocr_parts: list[str] = []
         for page in doc:
             pix = page.get_pixmap(dpi=200)

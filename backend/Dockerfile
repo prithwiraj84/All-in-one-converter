@@ -31,10 +31,15 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     tesseract-ocr \
+    tesseract-ocr-hin tesseract-ocr-ben tesseract-ocr-mar tesseract-ocr-tam \
+    tesseract-ocr-tel tesseract-ocr-guj tesseract-ocr-kan tesseract-ocr-mal \
+    tesseract-ocr-pan tesseract-ocr-urd \
+    tesseract-ocr-spa tesseract-ocr-fra tesseract-ocr-deu \
     libreoffice-writer \
     libreoffice-calc \
     libreoffice-impress \
     fonts-dejavu \
+    fonts-noto-core \
     libgl1 \
     libglib2.0-0 \
     unar \

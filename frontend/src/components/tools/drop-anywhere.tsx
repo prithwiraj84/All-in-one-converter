@@ -12,9 +12,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { TOOLS } from "@/lib/tools-registry";
+import { TOOLS, type Tool } from "@/lib/tools-registry";
 import { fileMatches, getDropTarget, setPendingFiles } from "@/lib/pending-files";
 import { cn, formatBytes } from "@/lib/utils";
+
+const PHOTOS = ["image/jpeg", "image/png", "image/webp", "image/bmp", "image/gif"];
+
+/** The file types a tool can start from; none for generators and calculators. */
+function opens(t: Tool): string[] {
+  if (t.accept.length || !t.workspace) return t.accept;
+  if (/pdf/.test(t.workspace)) return ["application/pdf"];
+  return /photo|image|signature/.test(t.workspace) ? PHOTOS : [];
+}
 
 function hasFiles(e: DragEvent): boolean {
   return Array.from(e.dataTransfer?.types ?? []).includes("Files");
@@ -76,10 +85,7 @@ export function DropAnywhere() {
     if (!dropped) return [];
     return TOOLS.filter(
       (t) =>
-        !t.workspace &&
-        t.accept.length > 0 &&
-        (dropped.length === 1 || t.multiple) &&
-        dropped.every((f) => fileMatches(f, t.accept)),
+        opens(t).length > 0 && (dropped.length === 1 || t.multiple) && dropped.every((f) => fileMatches(f, opens(t))),
     ).sort((a, b) => Number(Boolean(b.popular || b.featured)) - Number(Boolean(a.popular || a.featured)));
   }, [dropped]);
 

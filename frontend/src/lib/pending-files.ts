@@ -19,6 +19,8 @@ export function takePendingFiles(slug: string): File[] | null {
 
 const MIME_BY_EXT: Record<string, string> = {
   pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
+  heic: "image/heic", heif: "image/heif", svg: "image/svg+xml",
+  json: "application/json", tsv: "text/csv", srt: "application/x-subrip", vtt: "text/vtt",
   gif: "image/gif", bmp: "image/bmp", tif: "image/tiff", tiff: "image/tiff",
   doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -32,9 +34,10 @@ const MIME_BY_EXT: Record<string, string> = {
 
 /** The file's MIME type, guessed from its extension when the browser leaves it blank. */
 export function fileType(file: File): string {
-  if (file.type) return file.type.toLowerCase();
   const ext = file.name.toLowerCase().split(".").pop() ?? "";
-  return MIME_BY_EXT[ext] ?? "";
+  // Windows calls a CSV "application/vnd.ms-excel" once Excel is installed.
+  if (file.type && ext !== "csv") return file.type.toLowerCase();
+  return MIME_BY_EXT[ext] ?? file.type.toLowerCase();
 }
 
 /** Does a file match a dropzone `accept` list (MIME types, wildcards or extensions)? */

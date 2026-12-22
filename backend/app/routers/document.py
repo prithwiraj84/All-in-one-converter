@@ -37,3 +37,8 @@ async def excel_to_pdf(files: list[UploadFile] = File(...)):
 @router.post("/ppt-to-pdf", response_model=JobResult)
 async def ppt_to_pdf(files: list[UploadFile] = File(...)):
     return await run_or_enqueue("document/ppt-to-pdf", {}, files)
+
+
+@router.post("/pdf-to-ppt", response_model=JobResult)
+async def pdf_to_ppt(files: list[UploadFile] = File(...)):
+    return await run_or_enqueue("document/pdf-to-ppt", {}, files)

@@ -36,21 +36,25 @@ export const API_REFERENCE: ApiCategory[] = [
     endpoints: [
       { method: "POST", path: "/api/pdf/merge", summary: "Merge 2+ PDFs into one (upload order).", result: "file", fields: [FILES("Two or more .pdf files (min 2).")] },
       { method: "POST", path: "/api/pdf/split", summary: "Extract page ranges, or split every page into a ZIP.", result: "file", fields: [FILES("One .pdf."), { name: "ranges", required: false, type: "string", default: "", description: "Pages like '1-3, 5, 8-10' (1-based). Empty = one PDF per page, returned as a ZIP." }] },
-      { method: "POST", path: "/api/pdf/compress", summary: "Compress / optimize a PDF.", result: "file", fields: [FILES("One .pdf."), { name: "level", required: false, type: "string", default: "recommended", allowed: ["recommended", "extreme"], description: "Image streams are deflated for both levels; 'extreme' is more aggressive." }] },
+      { method: "POST", path: "/api/pdf/compress", summary: "Compress / optimize a PDF.", result: "file", fields: [FILES("One .pdf."), { name: "level", required: false, type: "string", default: "recommended", allowed: ["low", "recommended", "extreme"], description: "How far pictures are reduced." }, { name: "target_kb", required: false, type: "integer", default: "0", description: "Fit within this many KB. 0 = use level." }] },
       { method: "POST", path: "/api/pdf/rotate", summary: "Rotate every page by an angle.", result: "file", fields: [FILES("One .pdf."), { name: "angle", required: false, type: "integer", default: "90", description: "Degrees, applied as angle % 360 (e.g. 90, 180, 270)." }] },
       { method: "POST", path: "/api/pdf/protect", summary: "Encrypt a PDF with AES-256.", result: "file", fields: [FILES("One .pdf."), { name: "password", required: true, type: "string", description: "Password to encrypt with." }] },
       { method: "POST", path: "/api/pdf/unlock", summary: "Remove password protection.", result: "file", fields: [FILES("One (possibly encrypted) .pdf."), { name: "password", required: false, type: "string", default: "", description: "Current password. Wrong password → code 'bad_password'." }] },
       { method: "POST", path: "/api/pdf/page-numbers", summary: "Stamp sequential page numbers.", result: "file", fields: [FILES("One .pdf."), { name: "position", required: false, type: "string", default: "bottom-center", allowed: ["bottom-center", "bottom-right", "bottom-left", "top-center", "top-right"], description: "Where to place the number." }, { name: "start", required: false, type: "integer", default: "1", description: "Number of the first page." }] },
       { method: "POST", path: "/api/pdf/watermark", summary: "Overlay a diagonal text watermark.", result: "file", fields: [FILES("One .pdf."), { name: "text", required: false, type: "string", default: "CONFIDENTIAL", description: "Watermark text." }, { name: "opacity", required: false, type: "integer", default: "30", description: "Opacity percent 0–100." }] },
+      { method: "POST", path: "/api/pdf/to-images", summary: "PDF pages → JPG or PNG pictures.", result: "file", fields: [FILES("One .pdf."), { name: "target", required: false, type: "string", default: "jpg", allowed: ["jpg", "png"], description: "Picture format." }, { name: "dpi", required: false, type: "integer", default: "150", description: "Resolution, 72–300." }, { name: "pages", required: false, type: "string", default: "", description: "Pages like '1-3, 5'. Empty = all." }] },
+      { method: "POST", path: "/api/pdf/from-images", summary: "Pictures → one PDF (upload order).", result: "file", fields: [FILES("One or more images, HEIC included."), { name: "page_size", required: false, type: "string", default: "a4", allowed: ["a4", "letter", "fit"], description: "Paper size." }, { name: "orientation", required: false, type: "string", default: "auto", allowed: ["auto", "portrait", "landscape"], description: "Page direction." }, { name: "margin", required: false, type: "string", default: "small", allowed: ["none", "small", "big"], description: "White border." }] },
+      { method: "POST", path: "/api/pdf/redact", summary: "Permanently delete marked areas and words.", result: "file", fields: [FILES("One .pdf."), { name: "boxes", required: false, type: "string", default: "[]", description: "JSON list of {page, x, y, w, h}: 0-based page, points from the top left of the page as displayed." }, { name: "words", required: false, type: "string", default: "", description: "Words or phrases to remove on every page, one per line." }] },
     ],
   },
   {
     name: "Image",
-    blurb: "Convert, resize and compress images. Accepts jpg, png, webp, gif, bmp, tiff. Multiple inputs return a ZIP.",
+    blurb: "Convert, resize and compress images. Accepts jpg, png, webp, gif, bmp, tiff, heic. Multiple inputs return a ZIP.",
     endpoints: [
       { method: "POST", path: "/api/image/convert", summary: "Convert image(s) to another format.", result: "file", fields: [FILES("One or more images."), { name: "target", required: false, type: "string", default: "png", allowed: ["jpg", "jpeg", "png", "webp", "gif", "bmp", "tiff"], description: "Output format." }] },
       { method: "POST", path: "/api/image/resize", summary: "Resize image(s) and output as PNG or JPG.", result: "file", fields: [FILES("One or more images."), { name: "width", required: false, type: "integer", default: "1280", description: "Target width (px)." }, { name: "height", required: false, type: "integer", default: "720", description: "Target height (px)." }, { name: "target", required: false, type: "string", default: "png", allowed: ["png", "jpg"], description: "Output format." }, { name: "keep_ratio", required: false, type: "boolean", default: "true", description: "true = fit within W×H keeping aspect; false = exact W×H." }] },
       { method: "POST", path: "/api/image/compress", summary: "Compress image(s) at a quality level.", result: "file", fields: [FILES("One or more images."), { name: "quality", required: false, type: "integer", default: "80", description: "Quality 1–100." }] },
+      { method: "POST", path: "/api/image/compress-to-size", summary: "Compress image(s) under an exact size.", result: "file", fields: [FILES("One or more images, HEIC included."), { name: "target_kb", required: false, type: "integer", default: "50", description: "Largest allowed size in KB." }] },
     ],
   },
   {
@@ -62,6 +66,7 @@ export const API_REFERENCE: ApiCategory[] = [
       { method: "POST", path: "/api/document/pdf-to-excel", summary: "Extract PDF tables → XLSX.", result: "file", fields: [FILES("One .pdf.")] },
       { method: "POST", path: "/api/document/excel-to-pdf", summary: "Spreadsheet → PDF (.xls .xlsx .ods .csv).", result: "file", fields: [FILES("One spreadsheet.")] },
       { method: "POST", path: "/api/document/ppt-to-pdf", summary: "Presentation → PDF (.ppt .pptx .odp).", result: "file", fields: [FILES("One presentation.")] },
+      { method: "POST", path: "/api/document/pdf-to-ppt", summary: "PDF → PPTX, one slide per page with editable text.", result: "file", fields: [FILES("One .pdf.")] },
     ],
   },
   {
@@ -69,6 +74,9 @@ export const API_REFERENCE: ApiCategory[] = [
     blurb: "Transcode audio with FFmpeg. Accepts mp3, wav, ogg, flac, aac, m4a.",
     endpoints: [
       { method: "POST", path: "/api/audio/convert", summary: "Convert audio to another format.", result: "file", fields: [FILES("One audio file."), { name: "target", required: false, type: "string", default: "mp3", allowed: ["mp3", "wav", "ogg", "flac", "aac", "m4a"], description: "Output format." }] },
+      { method: "POST", path: "/api/audio/trim", summary: "Keep one part of a recording.", result: "file", fields: [FILES("One audio file."), { name: "start", required: false, type: "string", default: "", description: "Start time, e.g. '0:15' or '15'." }, { name: "end", required: false, type: "string", default: "", description: "End time. Empty = to the end." }] },
+      { method: "POST", path: "/api/audio/merge", summary: "Join audio files into one MP3 (upload order).", result: "file", fields: [FILES("Two or more audio files.")] },
+      { method: "POST", path: "/api/audio/remove-noise", summary: "Reduce steady background noise.", result: "file", fields: [FILES("One audio or video file."), { name: "strength", required: false, type: "string", default: "medium", allowed: ["light", "medium", "strong"], description: "How much to remove." }] },
     ],
   },
   {
@@ -76,14 +84,20 @@ export const API_REFERENCE: ApiCategory[] = [
     blurb: "Transcode video with FFmpeg. Accepts mp4, webm, mov, avi, mkv.",
     endpoints: [
       { method: "POST", path: "/api/video/convert", summary: "Transcode video, or export to GIF.", result: "file", fields: [FILES("One video file."), { name: "target", required: false, type: "string", default: "mp4", allowed: ["mp4", "webm", "mov", "avi", "mkv", "gif"], description: "Output format ('gif' makes an animated GIF)." }] },
+      { method: "POST", path: "/api/video/compress", summary: "Make a video smaller, by quality or to a target size.", result: "file", fields: [FILES("One video file."), { name: "level", required: false, type: "string", default: "balanced", allowed: ["high", "balanced", "small"], description: "Quality." }, { name: "resolution", required: false, type: "string", default: "keep", allowed: ["keep", "1080", "720", "480", "360"], description: "Largest height." }, { name: "target_mb", required: false, type: "number", default: "0", description: "Fit within this many MB. 0 = use level." }] },
+      { method: "POST", path: "/api/video/trim", summary: "Keep one part of a video.", result: "file", fields: [FILES("One video file."), { name: "start", required: false, type: "string", default: "", description: "Start time, e.g. '0:05' or '5'." }, { name: "end", required: false, type: "string", default: "", description: "End time. Empty = to the end." }] },
+      { method: "POST", path: "/api/video/merge", summary: "Join clips into one MP4 (upload order).", result: "file", fields: [FILES("Two or more video files.")] },
+      { method: "POST", path: "/api/video/mute", summary: "Remove the sound without re-encoding the picture.", result: "file", fields: [FILES("One video file.")] },
+      { method: "POST", path: "/api/video/burn-subtitles", summary: "Draw subtitles into the picture.", result: "file", fields: [FILES("One video and one .srt or .vtt file."), { name: "size", required: false, type: "string", default: "medium", allowed: ["small", "medium", "large"], description: "Text size." }, { name: "position", required: false, type: "string", default: "bottom", allowed: ["bottom", "top"], description: "Where the text goes." }] },
     ],
   },
   {
     name: "OCR",
     blurb: "Extract text from images and PDFs (Tesseract). Returns inline text.",
     endpoints: [
-      { method: "POST", path: "/api/ocr/image", summary: "OCR an image → text.", result: "text", fields: [FILES("One image."), { name: "lang", required: false, type: "string", default: "eng", description: "Tesseract language code(s), e.g. 'eng' or 'eng+fra' (requires the lang pack installed)." }] },
+      { method: "POST", path: "/api/ocr/image", summary: "OCR an image → text.", result: "text", fields: [FILES("One image."), { name: "lang", required: false, type: "string", default: "eng", description: "Language code(s), e.g. 'eng' or 'hin+eng'. Installed: eng, hin, ben, mar, tam, tel, guj, kan, mal, pan, urd, spa, fra, deu." }] },
       { method: "POST", path: "/api/ocr/pdf", summary: "Extract PDF text (embedded, else OCR scanned pages).", result: "text", fields: [FILES("One .pdf."), { name: "lang", required: false, type: "string", default: "eng", description: "Language code(s) used for the scanned-PDF OCR fallback." }] },
+      { method: "POST", path: "/api/ocr/searchable-pdf", summary: "Add an invisible text layer to a scanned PDF.", result: "file", fields: [FILES("One .pdf."), { name: "lang", required: false, type: "string", default: "eng", description: "Language code(s): eng, hin, ben, mar, tam, tel, guj, kan, mal, pan, urd, spa, fra, deu. Join with '+', e.g. 'hin+eng'." }, { name: "force", required: false, type: "boolean", default: "false", description: "Also redo pages that already have text." }] },
     ],
   },
   {
@@ -114,6 +128,17 @@ export const API_REFERENCE: ApiCategory[] = [
       { method: "POST", path: "/api/ai/subtitles", summary: "Generate SRT / WebVTT subtitles (Whisper).", result: "file", fields: [FILES("One audio/video file."), { name: "format", required: false, type: "string", default: "srt", allowed: ["srt", "vtt"], description: "Subtitle format." }, { name: "language", required: false, type: "string", default: "auto", description: "Source language code, or 'auto'." }, { name: "translate", required: false, type: "boolean", default: "false", description: "Translate to English." }] },
       { method: "POST", path: "/api/ai/text-to-speech", summary: "Document text → speech (edge-tts).", result: "file", fields: [FILES("One .pdf, .docx or .txt (text truncated to 20k chars)."), { name: "voice", required: false, type: "string", default: "en-US-JennyNeural", description: "Neural voice name." }, { name: "speed", required: false, type: "string", default: "normal", allowed: ["slow", "normal", "fast"], description: "Speaking rate." }] },
       { method: "POST", path: "/api/ai/translate", summary: "Translate a document.", result: "file", fields: [FILES("One .pdf, .docx or .txt."), { name: "target", required: false, type: "string", default: "es", allowed: ["en", "es", "fr", "de", "it", "pt", "nl", "ru", "ar", "hi", "bn", "zh-CN", "ja", "ko", "tr", "vi", "id", "pl", "uk", "fa"], description: "Target language." }, { name: "source", required: false, type: "string", default: "auto", description: "Source language, or 'auto'." }, { name: "format", required: false, type: "string", default: "docx", allowed: ["docx", "txt"], description: "Output file format." }] },
+      { method: "POST", path: "/api/ai/notes", summary: "Write study notes from a document.", result: "text", fields: [FILES("One .pdf, .docx or .txt."), { name: "length", required: false, type: "string", default: "standard", allowed: ["short", "standard", "detailed"], description: "How long." }, { name: "language", required: false, type: "string", default: "auto", description: "Language to write in, e.g. 'Hindi'. 'auto' = the document's own." }] },
+      { method: "POST", path: "/api/ai/quiz", summary: "Write practice questions with an answer key.", result: "text", fields: [FILES("One .pdf, .docx or .txt."), { name: "count", required: false, type: "integer", default: "10", description: "Number of questions, 3–30." }, { name: "kind", required: false, type: "string", default: "mcq", allowed: ["mcq", "truefalse", "short"], description: "Question type." }, { name: "level", required: false, type: "string", default: "medium", allowed: ["easy", "medium", "hard"], description: "Difficulty." }, { name: "language", required: false, type: "string", default: "auto", description: "Language to write in, e.g. 'Hindi'. 'auto' = the document's own." }] },
+      { method: "POST", path: "/api/ai/handwriting", summary: "Handwriting → text.", result: "text", fields: [FILES("One image or .pdf.")] },
+      { method: "POST", path: "/api/ai/resume-check", summary: "Score a resume and suggest changes.", result: "text", fields: [FILES("One .pdf, .docx or .txt."), { name: "job", required: false, type: "string", default: "", description: "Job description to compare with." }] },
+    ],
+  },
+  {
+    name: "Data",
+    blurb: "Convert between Excel, CSV and JSON.",
+    endpoints: [
+      { method: "POST", path: "/api/data/convert", summary: "Convert a table to another format.", result: "file", fields: [FILES("One .csv, .tsv, .json or .xlsx file."), { name: "target", required: false, type: "string", default: "xlsx", allowed: ["xlsx", "csv", "json"], description: "Output format." }] },
     ],
   },
 ];

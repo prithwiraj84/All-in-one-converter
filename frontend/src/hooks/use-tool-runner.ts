@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { runTool, API_BASE } from "@/lib/api";
-import { isClientTool, runClientTool, type ClientFile } from "@/lib/client-tools";
+import { ClientToolError, isClientTool, runClientTool, type ClientFile } from "@/lib/client-tools";
 import type { Tool } from "@/lib/tools-registry";
 import type { JobResult } from "@/lib/types";
 
@@ -27,6 +27,7 @@ function clientResult(tool: Tool, outputs: ClientFile[]): JobResult {
       download_url: URL.createObjectURL(f.blob),
       output_filename: f.filename,
       output_size: f.blob.size,
+      meta: f.note ? { note: f.note } : undefined,
     };
   }
   return {
@@ -38,6 +39,7 @@ function clientResult(tool: Tool, outputs: ClientFile[]): JobResult {
       name: f.filename,
       download_url: URL.createObjectURL(f.blob),
       size: f.blob.size,
+      note: f.note,
     })),
   };
 }
@@ -126,12 +128,25 @@ export function useToolRunner(tool: Tool | undefined) {
       // server if the browser can't handle this input/format (runClientTool
       // returns null on any unsupported case or failure).
       if (isClientTool(tool.slug)) {
-        setState({ ...INITIAL, stage: "processing", processing: 100 });
-        const outputs = await runClientTool(tool.slug, files, options);
+        setState({ ...INITIAL, stage: "processing" });
+        let outputs: ClientFile[] | null;
+        try {
+          outputs = await runClientTool(tool.slug, files, options, (p) =>
+            setState((s) => (s.stage === "processing" ? { ...s, processing: p } : s)),
+          );
+        } catch (err) {
+          // Something the visitor needs to change (see ClientToolError).
+          setState({ ...INITIAL, stage: "error", error: (err as ClientToolError).message });
+          return null;
+        }
         if (outputs && outputs.length > 0) {
           const result = clientResult(tool, outputs);
           setState({ ...INITIAL, stage: "done", progress: 100, result });
           return result;
+        }
+        if (tool.browserOnly) {
+          setState({ ...INITIAL, stage: "error", error: "Your browser couldn't open this file. Please check it and try again." });
+          return null;
         }
         // else: fall back to the server below
       }

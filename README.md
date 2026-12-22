@@ -147,15 +147,21 @@ Per-tool metadata, OpenGraph, JSON-LD (WebApplication + FAQ + Breadcrumb), sitem
 
 | Category | Examples | Powered by |
 |:---|:---|:---|
-| 📄 **PDF** | Merge · Split · Compress · PDF → Word · Word → PDF · Protect | `pypdf` · `PyMuPDF` |
-| 📝 **Document** | Word / Excel / PowerPoint ⇄ PDF · format conversion | `LibreOffice` · `openpyxl` |
-| 🖼️ **Image** | Convert · Compress · Resize · WebP / PNG / JPG / TIFF | `Pillow` |
-| 🔍 **OCR** | Image → Text · Searchable PDF | `Tesseract` · `pdfplumber` |
+| 📄 **PDF** | Edit · Sign · Organize · Crop · Fill forms · Redact · Compare · Merge · Split · Compress (also to an exact KB) · PDF ⇄ JPG / PNG · Protect | `pdf-lib` · `pdf.js` · `pypdf` · `PyMuPDF` |
+| 📝 **Document** | Word / Excel / PowerPoint ⇄ PDF | `LibreOffice` · `openpyxl` · `python-pptx` |
+| 🖼️ **Image** | Convert · HEIC → JPG · Crop · Exact KB size · Passport photos · Collage · Watermark · Remove location data | Canvas · `Pillow` · `pi-heif` |
+| 🔍 **OCR** | Image → Text · Searchable PDF, in 14 languages | `Tesseract` · `pdfplumber` |
 | 🗜️ **Archive** | Create / Extract ZIP · TAR | `zipfile` · `tarfile` |
-| 🎵 **Audio** | Convert · MP3 / WAV / FLAC | `FFmpeg` |
-| 🎬 **Video** | Convert · MP4 / WebM / MOV | `FFmpeg` |
+| 🎵 **Audio** | Convert · MP4 → MP3 · Trim · Merge · Reduce noise | `FFmpeg` |
+| 🎬 **Video** | Convert · Compress · Trim · Merge · Mute · Burn in subtitles | `FFmpeg` |
 | 🔤 **Font** | Convert · TTF / OTF / WOFF | `fontTools` |
-| 🤖 **AI** | Smart document utilities | — |
+| 🤖 **AI** | Chat with PDF · Notes · Quiz · Handwriting → Text · Resume checker · Translate · Transcribe · Background removal | Gemini · Whisper · `rembg` |
+| 🇮🇳 **India** | Exam photo and signature · ID card on A4 · GST invoice · Rent receipts · Resume | Browser only |
+| 🧮 **Utilities** | Word counter · Passwords · Units · CSV / JSON / Excel | Browser · `openpyxl` |
+
+Light and private work (editing, cropping, forms, utilities) runs in the visitor's browser. Heavy work (video, OCR, Office files, AI) runs on the backend. A few tools try the browser first and use the backend when the browser can't open the file. [`frontend/src/lib/tool-place.ts`](frontend/src/lib/tool-place.ts) decides which wording each page shows.
+
+How-to guides live in [`frontend/src/lib/guides.ts`](frontend/src/lib/guides.ts). Add an entry and it appears on `/guides`, on the pages of the tools it names, and in the sitemap.
 
 </div>
 
@@ -416,7 +422,7 @@ flowchart LR
     classDef c fill:#06B6D4,stroke:#fff,color:#053;
 ```
 
-Append one entry to `TOOLS` in [`frontend/src/lib/tools-registry.ts`](frontend/src/lib/tools-registry.ts) (slug, title, category, icon, accept, endpoint, options, SEO copy) — and it automatically appears in the nav, the `/tools` index, the homepage showcase, and gets its own SEO page at `/<slug>` with an interactive workspace. Then add the matching endpoint + service function in the backend.
+Append one entry to `TOOLS` in [`frontend/src/lib/tools-registry.ts`](frontend/src/lib/tools-registry.ts) (slug, title, category, icon, accept, endpoint, options, SEO copy) — and it automatically appears in the nav, the `/tools` index, the homepage showcase, and gets its own SEO page at `/<slug>` with an interactive workspace. Then add the matching endpoint + service function in the backend. A tool with its own screen sets `workspace` instead and gets a component in `frontend/src/components/workspaces/`.
 
 ---
 

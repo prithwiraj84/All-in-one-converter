@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const UPDATED = "December 8, 2026";
+const UPDATED = "December 22, 2026";
 
 export default async function TermsPage() {
   const [site, plans] = await Promise.all([getSiteSettings(), getPlanCatalog()]);
@@ -59,6 +59,10 @@ export default async function TermsPage() {
         <li>upload, process or distribute content that is illegal, infringing, malicious, or that you do not have the right to use;</li>
         <li>violate the intellectual-property or privacy rights of others;</li>
         <li>upload malware, or attempt to disrupt, overload, reverse-engineer or gain unauthorized access to the Service;</li>
+        <li>
+          make false or misleading documents, for example receipts for rent that wasn&apos;t paid, invoices for sales that
+          didn&apos;t happen, someone else&apos;s signature or ID, or a changed document presented as the original;
+        </li>
         <li>circumvent plan limits, quotas, rate limits or security measures, or resell the Service without permission.</li>
       </UL>
       <P>We may suspend or terminate access for violations.</P>
@@ -139,9 +143,18 @@ export default async function TermsPage() {
 
       <H2>6. AI features</H2>
       <P>
-        AI tools (captioning, translation, text-to-speech, transcription) may use third-party providers and can produce
+        AI tools (such as chat with a document, notes, quizzes, handwriting reading, resume checks, captioning, translation,
+        text-to-speech and transcription) may use third-party providers and can produce
         inaccurate or unexpected results. Review outputs before relying on them. Do not submit content you are not permitted
         to share with those providers.
+      </P>
+
+      <P>
+        <strong>Documents, forms and official sizes.</strong> The GST invoice, rent receipt, resume, exam photo and passport
+        photo tools are aids, not tax, legal or official advice. Sizes and rules come from public notices and change often, so
+        check them with the authority, employer or adviser concerned before you rely on the result. Sign PDF places an image of
+        a signature on a page; it is not a certificate-based digital signature. The GST invoice maker doesn&apos;t register
+        e-invoices or file returns. Check redacted files before you share them.
       </P>
 
       <H2>7. Intellectual property</H2>

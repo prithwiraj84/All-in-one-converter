@@ -29,6 +29,7 @@ import {
   type PendingDownload,
 } from "@/lib/pending-download";
 import { cn, formatBytes } from "@/lib/utils";
+import { saveBlob, zipFiles } from "@/lib/generators/shared";
 import { formatRetention } from "@/lib/plans";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -242,6 +243,24 @@ export function ToolWorkspace({ slug }: { slug: string }) {
     setFiles([]);
   }
 
+  // Several files made in the browser: zip them here for "Download all".
+  const manyLocal = isClientResult && !state.result?.download_url && (state.result?.files?.length ?? 0) > 1;
+  async function downloadAll() {
+    try {
+      const entries = await Promise.all(
+        (state.result?.files ?? []).map(async (f, i, all) => ({
+          // Two photos can share a name; number the later ones so neither is lost.
+          name: all.findIndex((o) => o.name === f.name) === i ? f.name : `${i + 1}-${f.name}`,
+          data: new Uint8Array(await (await fetch(f.download_url)).arrayBuffer()),
+        })),
+      );
+      saveBlob(await zipFiles(entries), `${slug}.zip`);
+    } catch {
+      toast.error("Couldn't build the ZIP file. Save the files one by one instead.");
+    }
+  }
+  const note = typeof state.result?.meta?.note === "string" ? state.result.meta.note : null;
+
   return (
     <div className="space-y-4">
       {/* Post-login restore: the file they tried to download before signing in */}
@@ -304,6 +323,7 @@ export function ToolWorkspace({ slug }: { slug: string }) {
                       ? "Processed privately in your browser — it never left your device."
                       : "Your file was processed successfully."}
                   </p>
+                  {note && <p className="mx-auto mt-2 max-w-sm px-4 text-sm font-medium">{note}</p>}
                 </div>
               </div>
 
@@ -332,11 +352,14 @@ export function ToolWorkspace({ slug }: { slug: string }) {
                   </p>
                   <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
                     {state.result.files.map((f) => (
-                      <li key={f.name} className="flex items-center gap-3 px-3.5 py-2.5">
+                      <li key={f.download_url} className="flex items-center gap-3 px-3.5 py-2.5">
                         <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium">{f.name}</p>
-                          <p className="text-xs text-muted-foreground">{formatBytes(f.size)}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {formatBytes(f.size)}
+                            {f.note && ` · ${f.note}`}
+                          </p>
                         </div>
                         {allowDownload && (
                           <Button
@@ -390,6 +413,11 @@ export function ToolWorkspace({ slug }: { slug: string }) {
                         : "Download"}
                     </Button>
                   ) : null)}
+                {manyLocal && !authLoading && allowDownload && (
+                  <Button variant="gradient" size="lg" className="flex-1" onClick={downloadAll}>
+                    <Download className="h-4 w-4" /> Download all (.zip)
+                  </Button>
+                )}
                 <Button variant="outline" size="lg" className="flex-1" onClick={handleReset}>
                   <RotateCcw className="h-4 w-4" /> Convert another
                 </Button>
@@ -411,7 +439,7 @@ export function ToolWorkspace({ slug }: { slug: string }) {
 
               {/* Free to try, sign in to download (server AND in-browser results) */}
               {tool.resultType === "file" &&
-                state.result.download_url &&
+                (state.result.download_url || manyLocal) &&
                 !authLoading &&
                 !canDownload && (
                   <DownloadGate
@@ -423,7 +451,7 @@ export function ToolWorkspace({ slug }: { slug: string }) {
                         ? null
                         : {
                             slug,
-                            url: downloadUrl(state.result.download_url),
+                            url: downloadUrl(state.result.download_url!),
                             filename: state.result.output_filename,
                             createdAt: Date.now(),
                           }
@@ -549,7 +577,11 @@ export function ToolWorkspace({ slug }: { slug: string }) {
               <p className="text-center text-xs text-muted-foreground">
                 {files.length === 0
                   ? `Add ${tool.multiple ? "your files" : "a file"} above to get started — it's free.`
-                  : `Files are encrypted in transit and deleted automatically within ${formatRetention(limits.retentionMinutes)}.`}
+                  : tool.browserOnly
+                    ? "This tool works in your browser. Your files are not uploaded."
+                    : clientTool
+                      ? `Done in your browser when it can open the file. Otherwise it's sent encrypted to our server and deleted within ${formatRetention(limits.retentionMinutes)}.`
+                      : `Files are encrypted in transit and deleted automatically within ${formatRetention(limits.retentionMinutes)}.`}
               </p>
             </motion.div>
           )}

@@ -59,9 +59,9 @@ export function runTool({
 
     const xhr = new XMLHttpRequest();
     xhr.open("POST", url, true);
-    // Heavy conversions (documents via LibreOffice, video, AI) can be slow —
-    // allow up to 3 min before declaring the request hung.
-    xhr.timeout = 180_000;
+    // Heavy conversions (documents via LibreOffice, AI) can be slow: allow 3 min
+    // before declaring the request hung, and 15 for video, sound and scans.
+    xhr.timeout = /^\/?api\/(video|audio|ocr)\//.test(endpoint) ? 900_000 : 180_000;
     if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
     if (toolSlug) xhr.setRequestHeader("X-Tool-Slug", toolSlug);
     if (jobId) xhr.setRequestHeader("X-Job-Id", jobId);
@@ -123,4 +123,26 @@ export function triggerDownload(url: string, filename?: string) {
   document.body.appendChild(a);
   a.click();
   a.remove();
+}
+
+export interface ChatTurn {
+  role: "user" | "assistant";
+  text: string;
+}
+
+/** A follow-up question about a document opened with "Chat with PDF". */
+export async function askDocument(docId: string, question: string, history: ChatTurn[]): Promise<{ answer: string; questions_left: number }> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/chat/ask`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ doc_id: docId, question, history }),
+    });
+  } catch {
+    throw new Error("Couldn't reach the server. Please check your connection and try again.");
+  }
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(errorText(body) || "The question couldn't be answered. Please try again.");
+  return body;
 }

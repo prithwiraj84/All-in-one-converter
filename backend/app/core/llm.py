@@ -34,13 +34,17 @@ def llm_available() -> bool:
     return _provider() is not None
 
 
-def _png_bytes(image_path: Path) -> bytes:
-    """Normalise any image to PNG bytes (orientation-corrected) for vision calls."""
-    from PIL import Image, ImageOps
+def _jpeg_bytes(image_path: Path) -> bytes:
+    """Any image, upright and small enough for the providers' request limits
+    (a 12-megapixel phone photo as PNG would be rejected)."""
+    from PIL import Image
 
-    img = ImageOps.exif_transpose(Image.open(str(image_path))).convert("RGB")
+    from app.services.image_service import open_image
+
+    img = open_image(image_path).convert("RGB")
+    img.thumbnail((2400, 2400), Image.LANCZOS)
     buf = io.BytesIO()
-    img.save(buf, "PNG")
+    img.save(buf, "JPEG", quality=90)
     return buf.getvalue()
 
 
@@ -79,8 +83,8 @@ def _gemini_text(prompt: str, system: str | None, max_tokens: int) -> str:
 
 
 def _gemini_vision(image_path: Path, prompt: str, max_tokens: int) -> str:
-    b64 = base64.b64encode(_png_bytes(image_path)).decode("ascii")
-    parts = [{"inlineData": {"mimeType": "image/png", "data": b64}}, {"text": prompt}]
+    b64 = base64.b64encode(_jpeg_bytes(image_path)).decode("ascii")
+    parts = [{"inlineData": {"mimeType": "image/jpeg", "data": b64}}, {"text": prompt}]
     return _gemini_generate(parts, None, max_tokens)
 
 
@@ -104,7 +108,7 @@ def _anthropic_text(prompt: str, system: str | None, max_tokens: int) -> str:
 
 
 def _anthropic_vision(image_path: Path, prompt: str, max_tokens: int) -> str:
-    data = base64.b64encode(_png_bytes(image_path)).decode("ascii")
+    data = base64.b64encode(_jpeg_bytes(image_path)).decode("ascii")
     msg = _anthropic_client().messages.create(
         model=settings.anthropic_model,
         max_tokens=max_tokens,
@@ -112,7 +116,7 @@ def _anthropic_vision(image_path: Path, prompt: str, max_tokens: int) -> str:
             {
                 "role": "user",
                 "content": [
-                    {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": data}},
+                    {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}},
                     {"type": "text", "text": prompt},
                 ],
             }

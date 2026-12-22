@@ -12,6 +12,8 @@ __pycache__/
 frontend/.next/
 frontend/out/
 frontend/build/
+# pdf.js viewer files, copied from node_modules by scripts/copy-pdfjs.mjs
+frontend/public/pdfjs/
 .swc/
 
 # Production

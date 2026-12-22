@@ -25,6 +25,7 @@ export const SOCIAL = {
 
 export const NAV_LINKS = [
   { label: "Tools", href: "/tools" },
+  { label: "Guides", href: "/guides" },
   { label: "Pricing", href: "/#pricing" },
   { label: "How it works", href: "/#how-it-works" },
   { label: "Security", href: "/#security" },
@@ -97,7 +98,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "Do I need to install any software?",
     answer:
-      "No installation required. Everything runs in your browser and on our secure cloud. Just upload, process and download from any device.",
+      "No. Everything works in your browser. Light jobs are done on your own device, and heavy ones on our server.",
   },
   {
     question: "What file formats do you support?",
@@ -124,6 +125,8 @@ export const FOOTER_SECTIONS = [
       { label: "Split PDF", href: "/split-pdf" },
       { label: "Compress PDF", href: "/compress-pdf" },
       { label: "PDF to Word", href: "/pdf-to-word" },
+      { label: "Edit PDF", href: "/edit-pdf" },
+      { label: "Sign PDF", href: "/sign-pdf" },
     ],
   },
   {
@@ -133,12 +136,15 @@ export const FOOTER_SECTIONS = [
       { label: "Image Converter", href: "/image-converter" },
       { label: "Video Converter", href: "/video-converter" },
       { label: "Audio Converter", href: "/audio-converter" },
+      { label: "Exam Photo Resizer", href: "/exam-photo-resizer" },
+      { label: "GST Invoice Maker", href: "/gst-invoice-maker" },
     ],
   },
   {
     title: "Product",
     links: [
       { label: "All Tools", href: "/tools" },
+      { label: "How-to Guides", href: "/guides" },
       { label: "Pricing", href: "/#pricing" },
       { label: "API", href: "/api-docs" },
       { label: "Dashboard", href: "/dashboard" },

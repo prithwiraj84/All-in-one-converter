@@ -38,6 +38,11 @@ async def save_upload(upload: UploadFile, dest_dir: Path, *, filename: str | Non
     dest_dir.mkdir(parents=True, exist_ok=True)
     safe_name = Path(filename or upload.filename or "upload.bin").name
     dest = dest_dir / safe_name
+    # Two uploads can share a name (phones love "video.mp4") — keep both.
+    n = 2
+    while dest.exists():
+        dest = dest_dir / f"{Path(safe_name).stem}-{n}{Path(safe_name).suffix}"
+        n += 1
     with dest.open("wb") as f:
         while chunk := await upload.read(CHUNK):
             f.write(chunk)

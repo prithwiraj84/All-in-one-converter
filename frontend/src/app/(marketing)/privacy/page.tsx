@@ -84,9 +84,20 @@ export default async function PrivacyPage() {
       <H2>2. How we handle your files</H2>
       <UL>
         <li>
-          <strong>Many tools run entirely in your browser.</strong> Several light tools (e.g. image convert/resize/compress
-          and basic PDF operations) process files <strong>on your own device</strong> — those files are never uploaded to
-          our servers.
+          <strong>Many tools work on your own device.</strong> Editing, signing, cropping, organizing, comparing and
+          filling PDFs, exam photos and signatures, ID cards on A4, collages, the invoice, rent receipt and resume makers,
+          the word counter, password generator and unit converter run <strong>only in your browser</strong>. What you add or
+          type there is not sent to our servers. (A few of these load small code files from us; your content stays with you.)
+        </li>
+        <li>
+          <strong>Some tools try your device first.</strong> Image conversion and compression, joining, splitting and
+          rotating PDFs, PDF to JPG, JPG to PDF and CSV/JSON conversion are done in your browser when it can open the file.
+          If it can&apos;t (for example an iPhone HEIC photo in Chrome), the file is sent to our server instead. The tool&apos;s page
+          tells you which kind it is.
+        </li>
+        <li>
+          <strong>Some screens send one step to our server.</strong> Redact PDF uploads your file when you press the redact
+          button, and the Passport Photo Maker uploads the framed photo only if you ask for a white background.
         </li>
         <li>
           <strong>Server-side tools auto-delete your files.</strong> Files processed on our servers are deleted
@@ -100,7 +111,10 @@ export default async function PrivacyPage() {
       <P>In plain terms:</P>
       <UL>
         <li>Your files are automatically deleted from our servers shortly after your conversion is done.</li>
-        <li>We never keep your files longer than the retention window above.</li>
+        <li>
+          We never keep your files longer than the retention window above. For Chat with PDF this includes the text we read
+          from your document; your questions and our answers are not stored by us.
+        </li>
         <li>After that window, your files are permanently removed — both the upload and the result.</li>
         <li>No one on our team can view, access, or download your files.</li>
         <li>Your files are processed automatically and are never seen by a person.</li>
@@ -138,9 +152,20 @@ export default async function PrivacyPage() {
 
       <H2>4. AI-powered tools</H2>
       <P>
-        Some AI tools send your content to third-party providers solely to perform the task you requested: image captioning
-        and higher-quality translation use Google’s Gemini API; text-to-speech uses Microsoft’s neural voice service;
-        speech-to-text runs on our own servers. Content sent to these providers is used only to return your result.
+        Some AI tools send your content to third-party providers solely to perform the task you requested. Google’s Gemini
+        API receives:
+      </P>
+      <UL>
+        <li>the text of your document and your questions, for Chat with PDF;</li>
+        <li>the text of your document, for AI Notes, AI Quiz and higher-quality translation;</li>
+        <li>the text of your resume and any job description you paste, for the AI Resume Checker;</li>
+        <li>pictures of your pages, for Handwriting to Text, and your image, for image captioning.</li>
+      </UL>
+      <P>
+        Text-to-speech uses Microsoft’s neural voice service. Speech-to-text, subtitles and background removal run on our own
+        servers. We send this content only to return your result, and the provider handles it under its own terms. Please
+        don&apos;t use these tools for documents you aren&apos;t allowed to share, or for secrets such as passwords and full ID
+        numbers.
       </P>
 
       <H2>5. How we use your information</H2>
@@ -162,7 +187,10 @@ export default async function PrivacyPage() {
       <P>
         We use essential cookies for authentication. We also save a few small preferences in your browser’s storage — for
         example, your cookie choice, that you closed an announcement banner, a coupon or invite code from a link you
-        opened (kept for up to 30 days so it can be applied), or your favourite tools when you&apos;re not signed in. If
+        opened (kept for up to 30 days so it can be applied), or your favourite tools when you&apos;re not signed in. The GST
+        invoice, rent receipt and resume makers save what you typed in the same place, so it is there next time. We never
+        receive it, and it stays until you press “Clear” in the tool or clear your browser data. On a shared computer, press
+        “Clear” when you finish. If
         you allow browser notifications, your browser shows a pop-up when a conversion finishes. None of this is used to
         track you.
       </P>

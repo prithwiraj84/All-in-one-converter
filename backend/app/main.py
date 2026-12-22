@@ -23,6 +23,7 @@ from app.core.reminders import reminder_loop
 from app.routers import (
     admin as admin_router,
     all_routers,
+    chat as chat_router,
     files as files_router,
     health as health_router,
     jobs as jobs_router,
@@ -104,6 +105,7 @@ observability.install_metrics(app)  # Prometheus /metrics (gated by METRICS_ENAB
 # (Payments enforce auth via their own require_user dependency.)
 _OPEN_ROUTERS = {
     id(health_router.router),
+    id(chat_router.router),  # questions about an already counted document
     id(files_router.router),
     id(jobs_router.router),
     id(payments_router.router),

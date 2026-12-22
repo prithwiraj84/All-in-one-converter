@@ -62,7 +62,7 @@ export interface JobResult {
   output_filename?: string;
   output_size?: number;
   /** Multiple downloadable outputs (e.g. files extracted from an archive). */
-  files?: { name: string; download_url: string; size: number }[];
+  files?: { name: string; download_url: string; size: number; note?: string }[];
   /** For OCR / text tools that return inline content. */
   text?: string;
   meta?: Record<string, unknown>;
@@ -87,7 +87,9 @@ export type ToolCategory =
   | "video"
   | "font"
   | "ai"
-  | "generator";
+  | "generator"
+  | "india"
+  | "utility";
 
 export interface FaqItem {
   question: string;
