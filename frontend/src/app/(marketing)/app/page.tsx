@@ -5,7 +5,7 @@ import { Greeting, MyTools, OpenFile, SignInCard } from "@/components/pwa/app-ho
 import { ToolSearch } from "@/components/tools/tool-search";
 import { CATEGORIES, categoryHref, getCategory } from "@/lib/categories";
 import { GUIDES_BY_SLUG } from "@/lib/guides";
-import { getTool, TOOLS, toolsByCategory } from "@/lib/tools-registry";
+import { getTool, toolsByCategory } from "@/lib/tools-registry";
 import { cn } from "@/lib/utils";
 
 /** Where the installed app opens (see app/manifest.ts). Not meant for search engines. */
@@ -29,7 +29,7 @@ export default function AppHomePage() {
     <div className="mx-auto w-full max-w-3xl px-4 pb-10 pt-4 sm:px-6 lg:pt-10">
       <Greeting />
       <h1 className="font-display text-2xl font-bold tracking-tight">What do you want to do?</h1>
-      <ToolSearch placeholder={`Search ${TOOLS.length} tools`} className="mt-4" />
+      <ToolSearch placeholder="Search 100+ tools" className="mt-4" />
       <div className="mt-3">
         <OpenFile />
       </div>

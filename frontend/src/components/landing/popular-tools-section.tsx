@@ -4,7 +4,7 @@ import { Container } from "@/components/shared/container";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { RevealGroup } from "@/components/shared/reveal";
 import { Button } from "@/components/ui/button";
-import { TOOLS, getCategory, getTool, type Tool } from "@/lib/tools-registry";
+import { getCategory, getTool, type Tool } from "@/lib/tools-registry";
 import { cn } from "@/lib/utils";
 
 /** The tools most people come for — one click each, across every category. */
@@ -87,7 +87,7 @@ export function PopularToolsSection() {
         <div className="mt-8 text-center sm:mt-10">
           <Button asChild variant="outline" size="lg" className="w-full border-2 sm:w-auto">
             <Link href="/tools">
-              Browse all {TOOLS.length} tools
+              Browse all 100+ tools
               <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>

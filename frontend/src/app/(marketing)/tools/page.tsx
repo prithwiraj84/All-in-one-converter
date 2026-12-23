@@ -8,7 +8,7 @@ import { Reveal } from "@/components/shared/reveal";
 import { Badge } from "@/components/ui/badge";
 import { ToolsBrowser } from "@/components/tools/tools-browser";
 
-const TITLE = `All ${TOOLS.length} Free File Tools: PDF, Image, Video, AI`;
+const TITLE = "100+ Free File Tools: PDF, Image, Video, AI";
 const DESCRIPTION = "Every tool in one place: edit and compress PDFs, convert photos, videos and audio, read scans, make QR codes and invoices. Free, with no watermark.";
 
 export const generateMetadata = () => pageMetadata({ title: TITLE, description: DESCRIPTION, path: "/tools" });
@@ -55,7 +55,7 @@ export default async function ToolsIndexPage() {
 
           <Reveal delay={0.15}>
             <p className="mt-6 hidden items-center gap-2 rounded-full border border-border bg-white/60 px-4 py-1.5 text-sm font-medium text-muted-foreground shadow-sm backdrop-blur sm:inline-flex">
-              <span className="font-semibold text-foreground">{TOOLS.length} tools</span>
+              <span className="font-semibold text-foreground">100+ tools</span>
               across
               <span className="font-semibold text-foreground">{CATEGORIES.length} categories</span>
             </p>

@@ -16,7 +16,7 @@ export async function GET() {
   const count = (...places: Place[]) => TOOLS.filter((t) => places.includes(toolPlace(t))).length;
   const text = `# ${site.site_name}
 
-> A website with ${TOOLS.length} free tools to edit, convert and compress PDFs, images, video, audio and Office files. It works in any browser on phones and computers, and can be installed as an app.
+> A website with 100+ free tools to edit, convert and compress PDFs, images, video, audio and Office files. It works in any browser on phones and computers, and can be installed as an app.
 
 ## Facts
 

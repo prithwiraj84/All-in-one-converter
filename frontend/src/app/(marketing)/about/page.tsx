@@ -46,7 +46,7 @@ export default async function AboutPage() {
         <Breadcrumbs items={[{ name: "About" }]} />
         <h1 className="font-display text-[1.75rem] font-bold leading-tight tracking-tight sm:text-4xl">About {site.site_name}</h1>
         <p className="mt-4 text-[17px] leading-relaxed sm:text-lg">
-          {site.site_name} is a website with {TOOLS.length} tools for everyday file jobs, such as making a PDF smaller, turning
+          {site.site_name} is a website with 100+ tools for everyday file jobs, such as making a PDF smaller, turning
           photos into a PDF, preparing an exam photo or converting a video. It works in the browser on phones, tablets and
           computers, and it can be installed as an app.
         </p>

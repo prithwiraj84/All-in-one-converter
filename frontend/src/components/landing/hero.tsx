@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, FileText, Film, Image as ImageIcon, Lock, Music, 
 import { InstallCard } from "@/components/pwa/install-card";
 import { Button } from "@/components/ui/button";
 import { ToolSearch } from "@/components/tools/tool-search";
-import { FEATURED_TOOLS, TOOLS } from "@/lib/tools-registry";
+import { FEATURED_TOOLS } from "@/lib/tools-registry";
 
 const floatingCards = [
   { icon: FileText, label: "Merge PDF", className: "left-[1%] top-[20%]", color: "from-rose-500 to-orange-500" },
@@ -78,7 +78,7 @@ export function Hero() {
 
         {/* Room for three lines, so nothing below moves when the font arrives. */}
         <p className="mx-auto mt-4 min-h-[4.5rem] max-w-2xl text-base text-muted-foreground sm:mt-7 sm:min-h-0 sm:text-xl">
-          Convert, compress, edit and sign PDFs, images, videos, audio and documents with {TOOLS.length} free online
+          Convert, compress, edit and sign PDFs, images, videos, audio and documents with 100+ free online
           tools. Nothing to install.
         </p>
 
@@ -112,14 +112,14 @@ export function Hero() {
           </ul>
         </div>
 
-        <div className="mt-5 flex items-center justify-center gap-3 sm:mt-9">
-          <Button asChild variant="gradient" size="xl" className="group flex-1 glow-fun px-4 sm:flex-none sm:px-8">
+        <div className="mt-5 flex items-center justify-center gap-2 sm:mt-9 sm:gap-3">
+          <Button asChild variant="gradient" size="xl" className="group flex-1 glow-fun px-3 text-[15px] sm:flex-none sm:px-8 sm:text-base">
             <Link href="/tools">
-              All {TOOLS.length} tools
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              Explore 100+ tools
+              <ArrowRight className="hidden h-4 w-4 transition-transform group-hover:translate-x-1 min-[360px]:block" />
             </Link>
           </Button>
-          <Button asChild variant="outline" size="xl" className="flex-1 border-2 px-4 sm:flex-none sm:px-8">
+          <Button asChild variant="outline" size="xl" className="border-2 px-3 text-[15px] sm:px-8 sm:text-base">
             <Link href="/guides">
               <BookOpen className="h-4 w-4" /> Guides
             </Link>
